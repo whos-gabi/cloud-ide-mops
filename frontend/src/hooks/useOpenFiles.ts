@@ -15,6 +15,8 @@ export interface OpenFile {
   status: 'loading' | 'ready' | 'error' | 'conflict'
   // Ce e pe server; `content` diferit înseamnă modificări nesalvate.
   saved: string
+  // Amprenta lui `saved`, păstrată în copia de rezervă în locul textului întreg.
+  savedHash: string
   content: string
   // Modificările recuperate, cât timp fila e în 'conflict'.
   draft: string | null
@@ -33,14 +35,30 @@ export const isDirty = (file: OpenFile) => file.status === 'ready' && file.conte
 // ---------- Copii de rezervă ale modificărilor nesalvate ----------
 //
 // Se țin în sessionStorage (doar în acest tab), ca să nu se piardă dacă sesiunea
-// expiră sau pagina se reîncarcă. Fiecare copie ține și versiunea de pe server
-// de la care a pornit (`base`): dacă fișierul s-a schimbat între timp, nu o punem
-// peste versiunea nouă fără să întrebăm. Stocarea poate lipsi sau fi plină:
-// atunci editorul merge la fel, doar fără copie.
+// expiră sau pagina se reîncarcă. Fiecare copie ține și amprenta versiunii de pe
+// server de la care a pornit (`baseHash`, nu textul întreg, ca să nu dublăm
+// spațiul ocupat): dacă fișierul s-a schimbat între timp, nu o punem peste
+// versiunea nouă fără să întrebăm. Stocarea poate lipsi sau fi plină: atunci
+// editorul merge la fel, doar fără copie.
 
 interface Draft {
-  base: string
+  baseHash: string
   content: string
+}
+
+// Amprentă rapidă (cyrb53), nu criptografică: doar compară două versiuni ale
+// aceluiași fișier, deci o coliziune e practic imposibilă.
+export function hashText(text: string): string {
+  let h1 = 0xdeadbeef
+  let h2 = 0x41c6ce57
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i)
+    h1 = Math.imul(h1 ^ ch, 2654435761)
+    h2 = Math.imul(h2 ^ ch, 1597334677)
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+  return `${text.length}:${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)}`
 }
 
 const DRAFT_WRITE_DELAY_MS = 400
@@ -52,8 +70,8 @@ function readDraft(projectId: string, path: string): Draft | null {
     const raw = sessionStorage.getItem(draftKey(projectId, path))
     if (raw === null) return null
     const draft = JSON.parse(raw) as Partial<Draft>
-    return typeof draft.base === 'string' && typeof draft.content === 'string'
-      ? { base: draft.base, content: draft.content }
+    return typeof draft.baseHash === 'string' && typeof draft.content === 'string'
+      ? { baseHash: draft.baseHash, content: draft.content }
       : null
   } catch {
     return null
@@ -100,6 +118,10 @@ export function useOpenFiles(projectId: string) {
   // serializăm la fiecare tastă). Cele încă nescrise sunt aici.
   const pendingDrafts = useRef(new Map<string, Draft>())
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // O salvare care se termină după ce utilizatorul a plecat din proiect sau a
+  // renunțat la modificări nu mai scrie copii de rezervă.
+  const alive = useRef(true)
+  const discardedIds = useRef(new Set<number>())
 
   const flushDrafts = useCallback(() => {
     if (draftTimer.current) clearTimeout(draftTimer.current)
@@ -128,10 +150,12 @@ export function useOpenFiles(projectId: string) {
 
   // Ce n-a apucat să fie scris se scrie la plecarea din pagină sau din proiect.
   useEffect(() => {
+    alive.current = true
     window.addEventListener('pagehide', flushDrafts)
     return () => {
       window.removeEventListener('pagehide', flushDrafts)
       flushDrafts()
+      alive.current = false
     }
   }, [flushDrafts])
 
@@ -146,13 +170,21 @@ export function useOpenFiles(projectId: string) {
       filesApi.read(projectId, path).then(
         ({ content }) => {
           const draft = readDraft(projectId, path)
+          const savedHash = hashText(content)
           if (!draft || draft.content === content) {
             if (draft) dropDrafts((p) => p === path)
-            update(id, { status: 'ready', saved: content, content, error: null })
-          } else if (draft.base === content) {
-            update(id, { status: 'ready', saved: content, content: draft.content, error: null, restored: true })
+            update(id, { status: 'ready', saved: content, savedHash, content, error: null })
+          } else if (draft.baseHash === savedHash) {
+            update(id, {
+              status: 'ready',
+              saved: content,
+              savedHash,
+              content: draft.content,
+              error: null,
+              restored: true,
+            })
           } else {
-            update(id, { status: 'conflict', saved: content, content, draft: draft.content, error: null })
+            update(id, { status: 'conflict', saved: content, savedHash, content, draft: draft.content, error: null })
           }
         },
         (err: unknown) => update(id, { status: 'error', error: errorMessage(err) }),
@@ -172,6 +204,7 @@ export function useOpenFiles(projectId: string) {
         name,
         status: 'loading',
         saved: '',
+        savedHash: '',
         content: '',
         draft: null,
         error: null,
@@ -199,7 +232,7 @@ export function useOpenFiles(projectId: string) {
       const file = filesRef.current.find((f) => f.path === path)
       if (!file || file.status !== 'conflict' || file.draft === null) return
       if (keepMine) {
-        writeDraft(projectId, path, { base: file.saved, content: file.draft })
+        writeDraft(projectId, path, { baseHash: file.savedHash, content: file.draft })
         update(file.id, { status: 'ready', content: file.draft, draft: null, restored: true })
       } else {
         dropDrafts((p) => p === path)
@@ -244,8 +277,10 @@ export function useOpenFiles(projectId: string) {
   // Utilizatorul a ales să plece fără să salveze: renunță la fișierele deschise
   // cu modificări nesalvate (cele numărate în fereastra de confirmare).
   const discardDirty = useCallback(() => {
-    const dirty = new Set(filesRef.current.filter(isDirty).map((file) => file.path))
-    dropDrafts((p) => dirty.has(p))
+    const dirty = filesRef.current.filter(isDirty)
+    for (const file of dirty) discardedIds.current.add(file.id)
+    const paths = new Set(dirty.map((file) => file.path))
+    dropDrafts((p) => paths.has(p))
   }, [dropDrafts])
 
   const edit = useCallback(
@@ -256,7 +291,7 @@ export function useOpenFiles(projectId: string) {
         dropDrafts((p) => p === path)
         update(file.id, { content, saveError: null, restored: false })
       } else {
-        scheduleDraft(path, { base: file.saved, content })
+        scheduleDraft(path, { baseHash: file.savedHash, content })
         update(file.id, { content, saveError: null })
       }
     },
@@ -271,11 +306,17 @@ export function useOpenFiles(projectId: string) {
       update(id, { saving: true, saveError: null })
       try {
         await filesApi.save(projectId, path, content)
-        // Ce s-a scris între timp rămâne nesalvat, cu noua versiune ca bază.
+        const savedHash = hashText(content)
+        // Copiile se ating doar dacă fila e tot cea deschisă și utilizatorul n-a
+        // renunțat între timp; altfel ar reînvia ce a aruncat sau ar șterge copia
+        // unei file redeschise pentru aceeași cale.
         const now = filesRef.current.find((f) => f.id === id)
-        if (now && now.content !== content) scheduleDraft(path, { base: content, content: now.content })
-        else dropDrafts((p) => p === path)
-        update(id, { saving: false, saved: content, restored: false })
+        if (alive.current && now && !discardedIds.current.has(id)) {
+          // Ce s-a scris între timp rămâne nesalvat, cu noua versiune ca bază.
+          if (now.content !== content) scheduleDraft(path, { baseHash: savedHash, content: now.content })
+          else dropDrafts((p) => p === path)
+        }
+        update(id, { saving: false, saved: content, savedHash, restored: false })
       } catch (err) {
         update(id, { saving: false, saveError: errorMessage(err) })
       }
