@@ -184,8 +184,9 @@ POST /workspaces/{workspaceID}/start
 ```
 
 Setează Deployment-ul la `replicas=1`. Dacă mediul a fost șters (US16), creează
-din nou Deployment-ul și Service-ul pe același PVC, deci fișierele rămân. Dacă
-workspace-ul nu există: `404 Not Found`.
+din nou Deployment-ul și Service-ul pe același PVC, deci fișierele rămân. La fiecare
+pornire, Service-ul e creat din nou dacă lipsește. Dacă workspace-ul nu există, sau
+PVC-ul lui e deja în curs de ștergere (proiectul se șterge): `404 Not Found`.
 
 Răspuns:
 
