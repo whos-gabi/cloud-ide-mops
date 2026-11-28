@@ -25,7 +25,7 @@ export function StatusBar() {
         </span>
         <span className="status-item">
           <span className={`dot ${health ? 'ok' : healthError ? 'err' : 'wait'}`} />
-          {health ? 'API online' : healthError ? 'API offline' : 'Se verifică...'}
+          {health ? 'API online' : healthError ? 'API offline' : 'Checking…'}
         </span>
       </div>
 

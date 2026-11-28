@@ -28,7 +28,7 @@ export function useProjects() {
       })
       .catch((err: unknown) => {
         if (!active) return
-        setError(err instanceof ApiError ? err.message : 'Nu s-a putut contacta serverul.')
+        setError(err instanceof ApiError ? err.message : 'Could not reach the server.')
         setStatus('error')
       })
 

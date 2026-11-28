@@ -110,7 +110,7 @@ describe('GET /api/projects/:projectId', () => {
     for (const id of [project.id, '00000000-0000-4000-8000-000000000000', 'not-a-uuid']) {
       const res = await call(stranger, 'GET', `/api/projects/${id}`)
       assert.equal(res.status, 404)
-      assert.deepEqual(await res.json(), { error: 'Proiectul nu există.', code: 'PROJECT_NOT_FOUND' })
+      assert.deepEqual(await res.json(), { error: 'Project not found.', code: 'PROJECT_NOT_FOUND' })
     }
   })
 
@@ -127,7 +127,7 @@ describe('GET /api/projects/:projectId/files', () => {
     assert.equal(res.status, 200)
     assert.deepEqual(await res.json(), {
       path: '',
-      entries: [{ name: 'main.py', path: 'main.py', type: 'file', size: Buffer.byteLength('print("Salut, lume!")\n') }],
+      entries: [{ name: 'main.py', path: 'main.py', type: 'file', size: Buffer.byteLength('print("Hello, world!")\n') }],
     })
   })
 
@@ -166,7 +166,7 @@ describe('GET /api/projects/:projectId/files', () => {
     for (const path of ['..', '../x', '/etc', 'a//b', 'a/./b', 'a\\b']) {
       const res = await list(project, path)
       assert.equal(res.status, 400, path)
-      assert.equal((await res.json()).fields.path, 'Calea nu este validă.')
+      assert.equal((await res.json()).fields.path, 'Invalid path.')
     }
   })
 })
@@ -205,9 +205,9 @@ describe('POST /api/projects/:projectId/files', () => {
 
   describe('two elements with the same name in one directory', () => {
     const TAKEN = {
-      error: 'Există deja un element cu acest nume.',
+      error: 'An item with this name already exists.',
       code: 'NAME_TAKEN',
-      fields: { name: 'Există deja un element cu acest nume.' },
+      fields: { name: 'An item with this name already exists.' },
     }
 
     for (const [existing, created] of [
@@ -247,7 +247,7 @@ describe('POST /api/projects/:projectId/files', () => {
     const project = await newProject()
     const res = await create(project, { parent: 'lipsa', name: 'a.py', type: 'file' })
     assert.equal(res.status, 404)
-    assert.deepEqual(await res.json(), { error: 'Directorul în care creezi nu mai există.', code: 'PATH_NOT_FOUND' })
+    assert.deepEqual(await res.json(), { error: 'The folder you are creating in no longer exists.', code: 'PATH_NOT_FOUND' })
   })
 
   it('refuses to create inside a file', async () => {
@@ -259,19 +259,19 @@ describe('POST /api/projects/:projectId/files', () => {
 
   describe('validation', () => {
     const cases: { body: unknown; field: string; message: string }[] = [
-      { body: { type: 'file' }, field: 'name', message: 'Introdu un nume.' },
-      { body: { name: '   ', type: 'file' }, field: 'name', message: 'Introdu un nume.' },
-      { body: { name: 'a/b', type: 'file' }, field: 'name', message: 'Numele nu poate conține „/” sau „\\”.' },
-      { body: { name: 'a\\b', type: 'file' }, field: 'name', message: 'Numele nu poate conține „/” sau „\\”.' },
-      { body: { name: '..', type: 'directory' }, field: 'name', message: 'Numele nu poate fi „.” sau „..”.' },
-      { body: { name: '.', type: 'directory' }, field: 'name', message: 'Numele nu poate fi „.” sau „..”.' },
-      { body: { name: 'a\tb', type: 'file' }, field: 'name', message: 'Numele nu poate conține caractere de control sau invizibile.' },
-      { body: { name: 'a\u200Bb', type: 'file' }, field: 'name', message: 'Numele nu poate conține caractere de control sau invizibile.' },
-      { body: { name: 'ă'.repeat(128), type: 'file' }, field: 'name', message: 'Numele este prea lung.' },
-      { body: { name: 'a', type: 'symlink' }, field: 'type', message: 'Alege dacă e fișier sau director.' },
-      { body: { name: 'a' }, field: 'type', message: 'Alege dacă e fișier sau director.' },
-      { body: { parent: '../..', name: 'a', type: 'file' }, field: 'parent', message: 'Calea nu este validă.' },
-      { body: { parent: '/src', name: 'a', type: 'file' }, field: 'parent', message: 'Calea nu este validă.' },
+      { body: { type: 'file' }, field: 'name', message: 'Enter a name.' },
+      { body: { name: '   ', type: 'file' }, field: 'name', message: 'Enter a name.' },
+      { body: { name: 'a/b', type: 'file' }, field: 'name', message: 'The name cannot contain "/" or "\\".' },
+      { body: { name: 'a\\b', type: 'file' }, field: 'name', message: 'The name cannot contain "/" or "\\".' },
+      { body: { name: '..', type: 'directory' }, field: 'name', message: 'The name cannot be "." or "..".' },
+      { body: { name: '.', type: 'directory' }, field: 'name', message: 'The name cannot be "." or "..".' },
+      { body: { name: 'a\tb', type: 'file' }, field: 'name', message: 'The name cannot contain control or invisible characters.' },
+      { body: { name: 'a\u200Bb', type: 'file' }, field: 'name', message: 'The name cannot contain control or invisible characters.' },
+      { body: { name: 'ă'.repeat(128), type: 'file' }, field: 'name', message: 'The name is too long.' },
+      { body: { name: 'a', type: 'symlink' }, field: 'type', message: 'Choose file or folder.' },
+      { body: { name: 'a' }, field: 'type', message: 'Choose file or folder.' },
+      { body: { parent: '../..', name: 'a', type: 'file' }, field: 'parent', message: 'Invalid path.' },
+      { body: { parent: '/src', name: 'a', type: 'file' }, field: 'parent', message: 'Invalid path.' },
     ]
 
     for (const { body, field, message } of cases) {
@@ -316,7 +316,7 @@ describe('DELETE /api/projects/:projectId/files', () => {
     const project = await newProject()
     const res = await remove(project, { path: 'lipsa.py', type: 'file' })
     assert.equal(res.status, 404)
-    assert.deepEqual(await res.json(), { error: 'Elementul nu mai există.', code: 'PATH_NOT_FOUND' })
+    assert.deepEqual(await res.json(), { error: 'The item no longer exists.', code: 'PATH_NOT_FOUND' })
   })
 
   it('does not delete a directory asked for as a file, or a file as a directory', async () => {
@@ -369,7 +369,7 @@ describe('access and failures', () => {
       const res = await list(project)
       assert.equal(res.status, 502, String(status))
       assert.deepEqual(await res.json(), {
-        error: 'Mediul de lucru al proiectului a răspuns cu o eroare. Încearcă din nou.',
+        error: 'The project’s environment returned an error. Try again.',
         code: 'WORKSPACE_ERROR',
       })
     }

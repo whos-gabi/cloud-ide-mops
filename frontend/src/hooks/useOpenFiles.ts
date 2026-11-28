@@ -28,7 +28,7 @@ export interface OpenFile {
 }
 
 const errorMessage = (err: unknown) =>
-  err instanceof ApiError ? err.message : 'Nu s-a putut contacta serverul.'
+  err instanceof ApiError ? err.message : 'Could not reach the server.'
 
 export const isDirty = (file: OpenFile) => file.status === 'ready' && file.content !== file.saved
 

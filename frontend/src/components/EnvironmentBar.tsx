@@ -12,7 +12,7 @@ interface EnvironmentBarProps {
 }
 
 const errorMessage = (err: unknown) =>
-  err instanceof ApiError ? err.message : 'Nu s-a putut contacta serverul.'
+  err instanceof ApiError ? err.message : 'Could not reach the server.'
 
 /**
  * Starea mediului de lucru și ștergerea lui (US16). Fișierele proiectului sunt
@@ -51,15 +51,15 @@ export function EnvironmentBar({ status, error, onRetry, onStart, onDelete }: En
   const canStart = status === 'deleted' || status === 'stopped'
 
   return (
-    <div className={`env-bar${status === 'deleted' ? ' is-deleted' : ''}`} role="region" aria-label="Mediul de lucru">
+    <div className={`env-bar${status === 'deleted' ? ' is-deleted' : ''}`} role="region" aria-label="Environment">
       <span className="env-status" role="status">
         <span className="env-dot" data-status={status ?? 'unknown'} aria-hidden="true" />
-        Mediu de lucru: <strong>{status ? ENVIRONMENT_LABELS[status] : '…'}</strong>
+        Environment: <strong>{status ? ENVIRONMENT_LABELS[status] : '…'}</strong>
       </span>
 
       {status === 'deleted' && (
         <span className="env-note">
-          Fișierele sunt salvate. Pornește mediul ca să lucrezi din nou: se creează unul nou.
+          Your files are safe. Start the environment to keep working: a new one is created.
         </span>
       )}
 
@@ -67,7 +67,7 @@ export function EnvironmentBar({ status, error, onRetry, onStart, onDelete }: En
         <span className="env-note is-error">
           {error}{' '}
           <button type="button" className="alert-action" onClick={onRetry}>
-            Reîncearcă
+            Retry
           </button>
         </span>
       )}
@@ -81,7 +81,7 @@ export function EnvironmentBar({ status, error, onRetry, onStart, onDelete }: En
       <span className="env-actions">
         {canStart && (
           <button type="button" className="btn-primary btn-env" onClick={() => void start()} disabled={busy !== null}>
-            {busy === 'start' ? 'Se pornește…' : 'Pornește mediul'}
+            {busy === 'start' ? 'Starting…' : 'Start environment'}
           </button>
         )}
         {status !== null && status !== 'deleted' && (
@@ -94,25 +94,25 @@ export function EnvironmentBar({ status, error, onRetry, onStart, onDelete }: En
             }}
             disabled={busy !== null}
           >
-            Șterge mediul
+            Delete environment
           </button>
         )}
       </span>
 
       {confirming && (
         <ConfirmDialog
-          title="Ștergi mediul de lucru?"
+          title="Delete the environment?"
           message={
             <>
-              <p>Se oprește mediul în care rulează codul și se eliberează resursele lui.</p>
+              <p>This stops the environment your code runs in and frees its resources.</p>
               <p>
-                <strong>Fișierele proiectului rămân salvate.</strong> La următoarea pornire se creează un
-                mediu nou.
+                <strong>Your project files are kept.</strong> A new environment is created the next time you
+                start it.
               </p>
             </>
           }
-          confirmLabel="Șterge mediul"
-          busyLabel="Se șterge…"
+          confirmLabel="Delete environment"
+          busyLabel="Deleting…"
           busy={busy === 'delete'}
           error={actionError}
           onConfirm={() => void confirmDelete()}

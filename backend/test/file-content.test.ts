@@ -108,7 +108,7 @@ describe('GET /api/projects/:projectId/files/content', () => {
     const project = await newProject()
     const res = await read(project, 'main.py')
     assert.equal(res.status, 200)
-    assert.deepEqual(await res.json(), { path: 'main.py', content: 'print("Salut, lume!")\n' })
+    assert.deepEqual(await res.json(), { path: 'main.py', content: 'print("Hello, world!")\n' })
   })
 
   it('returns a file inside a directory, with diacritics and emoji intact', async () => {
@@ -195,7 +195,7 @@ describe('PUT /api/projects/:projectId/files/content', () => {
     assert.equal((await save(project, 'main.py', 'a'.repeat(2 * 1024 * 1024 - 10))).status, 204)
     const res = await save(project, 'main.py', 'a'.repeat(2 * 1024 * 1024 + 10))
     assert.equal(res.status, 413)
-    assert.deepEqual(await res.json(), { error: 'Fișierul este prea mare pentru editor.', code: 'FILE_TOO_LARGE' })
+    assert.deepEqual(await res.json(), { error: 'The file is too large for the editor.', code: 'FILE_TOO_LARGE' })
     assert.equal(stored(project, 'main.py')?.length, 2 * 1024 * 1024 - 10)
   })
 
@@ -204,7 +204,7 @@ describe('PUT /api/projects/:projectId/files/content', () => {
     const res = await save(project, 'main.py', JSON.stringify({ content: 'x' }), { type: 'application/json' })
     assert.equal(res.status, 415)
     assert.equal((await res.json()).code, 'TEXT_BODY_REQUIRED')
-    assert.equal(stored(project, 'main.py'), 'print("Salut, lume!")\n')
+    assert.equal(stored(project, 'main.py'), 'print("Hello, world!")\n')
   })
 
   it('answers 404 when the file’s directory is gone and 400 for a directory', async () => {
@@ -230,7 +230,7 @@ describe('file content: access and failures', () => {
     const stranger = await loggedIn()
     assert.equal((await read(project, 'main.py', stranger)).status, 404)
     assert.equal((await save(project, 'main.py', 'furat', { as: stranger })).status, 404)
-    assert.equal(stored(project, 'main.py'), 'print("Salut, lume!")\n')
+    assert.equal(stored(project, 'main.py'), 'print("Hello, world!")\n')
   })
 
   it('needs a logged-in user', async () => {

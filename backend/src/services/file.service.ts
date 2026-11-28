@@ -5,7 +5,7 @@ import { projectRepository } from '../repositories/project.repository.js'
 import { isValidPath, type CreateEntryInput, type DeleteEntryInput } from '../validators/file.validator.js'
 import type { FileEntryView } from '../views/file.view.js'
 
-const NAME_TAKEN = 'Există deja un element cu acest nume.'
+const NAME_TAKEN = 'An item with this name already exists.'
 // US07: the editor opens and saves files up to this size (the body limit of
 // PUT .../files/content uses the same value).
 export const MAX_EDITOR_FILE_BYTES = 2 * 1024 * 1024
@@ -27,18 +27,18 @@ function toHttpError(err: unknown, notFound: string): unknown {
       return new HttpError(404, 'PATH_NOT_FOUND', notFound)
     // E.g. the parent is a file, or a directory was deleted as a file.
     case 400:
-      return new HttpError(400, 'INVALID_PATH', 'Calea nu este validă.')
+      return new HttpError(400, 'INVALID_PATH', 'Invalid path.')
     case 413:
-      return new HttpError(413, 'FILE_TOO_LARGE', 'Fișierul este prea mare pentru editor.')
+      return new HttpError(413, 'FILE_TOO_LARGE', 'The file is too large for the editor.')
     case 503:
       return new HttpError(
         503,
         'WORKSPACE_UNAVAILABLE',
-        'Mediul de lucru al proiectului nu răspunde acum. Încearcă din nou peste câteva secunde.',
+        'The project’s environment is not responding right now. Try again in a few seconds.',
       )
     default:
       console.error('workspace-manager error:', err)
-      return new HttpError(502, 'WORKSPACE_ERROR', 'Mediul de lucru al proiectului a răspuns cu o eroare. Încearcă din nou.')
+      return new HttpError(502, 'WORKSPACE_ERROR', 'The project’s environment returned an error. Try again.')
   }
 }
 
@@ -51,7 +51,7 @@ export class FileService {
     try {
       directory = await workspaceManager.listDirectory(project.workspaceId, path)
     } catch (err) {
-      throw toHttpError(err, 'Directorul nu există.')
+      throw toHttpError(err, 'Folder not found.')
     }
     return (directory.children ?? [])
       .filter((child) => child.type === 'file' || child.type === 'directory')
@@ -72,7 +72,7 @@ export class FileService {
   async create(project: Project, { parent, name, type }: CreateEntryInput): Promise<FileEntryView> {
     const path = joinPath(parent, name)
     if (!isValidPath(path)) {
-      throw new HttpError(400, 'VALIDATION_ERROR', 'Datele trimise nu sunt valide.', { name: 'Calea este prea lungă.' })
+      throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid data.', { name: 'The path is too long.' })
     }
     try {
       if (type === 'file') {
@@ -81,7 +81,7 @@ export class FileService {
         await workspaceManager.createDirectory(project.workspaceId, path)
       }
     } catch (err) {
-      throw toHttpError(err, 'Directorul în care creezi nu mai există.')
+      throw toHttpError(err, 'The folder you are creating in no longer exists.')
     }
     await projectRepository.touch(project.id)
     return { name, path, type, ...(type === 'file' && { size: 0 }) }
@@ -94,16 +94,16 @@ export class FileService {
     try {
       bytes = await workspaceManager.readFile(project.workspaceId, path)
     } catch (err) {
-      throw toHttpError(err, 'Fișierul nu mai există.')
+      throw toHttpError(err, 'The file no longer exists.')
     }
     if (bytes.length > MAX_EDITOR_FILE_BYTES) {
-      throw new HttpError(413, 'FILE_TOO_LARGE', 'Fișierul este prea mare pentru editor.')
+      throw new HttpError(413, 'FILE_TOO_LARGE', 'The file is too large for the editor.')
     }
     try {
       if (bytes.includes(0)) throw new Error('NUL byte')
       return utf8.decode(bytes)
     } catch {
-      throw new HttpError(415, 'NOT_A_TEXT_FILE', 'Fișierul nu este text și nu poate fi deschis în editor.')
+      throw new HttpError(415, 'NOT_A_TEXT_FILE', 'This is not a text file and cannot be opened in the editor.')
     }
   }
 
@@ -113,7 +113,7 @@ export class FileService {
     try {
       await workspaceManager.updateFile(project.workspaceId, path, content)
     } catch (err) {
-      throw toHttpError(err, 'Directorul fișierului nu mai există.')
+      throw toHttpError(err, 'The file’s folder no longer exists.')
     }
     await projectRepository.touch(project.id)
   }
@@ -127,7 +127,7 @@ export class FileService {
         await workspaceManager.deleteDirectory(project.workspaceId, path)
       }
     } catch (err) {
-      throw toHttpError(err, 'Elementul nu mai există.')
+      throw toHttpError(err, 'The item no longer exists.')
     }
     await projectRepository.touch(project.id)
   }

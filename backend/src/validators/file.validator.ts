@@ -26,9 +26,9 @@ export function isValidPath(path: string): boolean {
   return path === '' || (path.length <= MAX_PATH && path.split('/').every(isValidName))
 }
 
-const INVALID_PATH = 'Calea nu este validă.'
+const INVALID_PATH = 'Invalid path.'
 const path = z.string({ error: INVALID_PATH }).refine(isValidPath, { error: INVALID_PATH })
-const NAME_REQUIRED = 'Introdu un nume.'
+const NAME_REQUIRED = 'Enter a name.'
 
 export const listFilesQuerySchema = z.object({
   path: path.default(''),
@@ -43,23 +43,23 @@ export const createEntrySchema = z.object({
     // "ă" typed as one character or as "a" + accent is the same name.
     .normalize('NFC')
     .min(1, { error: NAME_REQUIRED })
-    .refine((name) => !name.includes('/') && !name.includes('\\'), { error: 'Numele nu poate conține „/” sau „\\”.' })
-    .refine((name) => name !== '.' && name !== '..', { error: 'Numele nu poate fi „.” sau „..”.' })
+    .refine((name) => !name.includes('/') && !name.includes('\\'), { error: 'The name cannot contain "/" or "\\".' })
+    .refine((name) => name !== '.' && name !== '..', { error: 'The name cannot be "." or "..".' })
     .refine((name) => !CONTROL_OR_INVISIBLE.test(name), {
-      error: 'Numele nu poate conține caractere de control sau invizibile.',
+      error: 'The name cannot contain control or invisible characters.',
     })
-    .refine((name) => Buffer.byteLength(name) <= MAX_NAME_BYTES, { error: 'Numele este prea lung.' }),
-  type: z.enum(['file', 'directory'], { error: 'Alege dacă e fișier sau director.' }),
+    .refine((name) => Buffer.byteLength(name) <= MAX_NAME_BYTES, { error: 'The name is too long.' }),
+  type: z.enum(['file', 'directory'], { error: 'Choose file or folder.' }),
 })
 
 export const deleteEntryQuerySchema = z.object({
-  path: path.refine((value) => value !== '', { error: 'Alege ce ștergi.' }),
-  type: z.enum(['file', 'directory'], { error: 'Alege dacă e fișier sau director.' }),
+  path: path.refine((value) => value !== '', { error: 'Choose what to delete.' }),
+  type: z.enum(['file', 'directory'], { error: 'Choose file or folder.' }),
 })
 
 // US07: the file the editor opens or saves.
 export const fileContentQuerySchema = z.object({
-  path: path.refine((value) => value !== '', { error: 'Alege un fișier.' }),
+  path: path.refine((value) => value !== '', { error: 'Choose a file.' }),
 })
 
 export type CreateEntryInput = z.output<typeof createEntrySchema>

@@ -6,7 +6,7 @@ import type { EnvironmentStatus } from '../types/environment'
 const POLL_MS = 2000
 
 const errorMessage = (err: unknown) =>
-  err instanceof ApiError ? err.message : 'Nu s-a putut contacta serverul.'
+  err instanceof ApiError ? err.message : 'Could not reach the server.'
 
 /**
  * Starea mediului de lucru al proiectului. Cât timp pornește, o verificăm la

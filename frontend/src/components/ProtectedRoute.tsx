@@ -11,7 +11,7 @@ export function ProtectedRoute() {
     return (
       <div className="layout">
         <main className="card">
-          <div className="loading-state">Se verifică sesiunea...</div>
+          <div className="loading-state">Checking your session…</div>
         </main>
       </div>
     )
@@ -46,7 +46,7 @@ export function ProtectedRoute() {
             onClick={handleLogout}
             disabled={loggingOut}
           >
-            {loggingOut ? 'Se deconectează...' : 'Deconectare'}
+            {loggingOut ? 'Logging out…' : 'Log out'}
           </button>
         </div>
       </nav>

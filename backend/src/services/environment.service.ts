@@ -7,13 +7,13 @@ import type { Project } from '../models/project.model.js'
 function toHttpError(err: unknown): unknown {
   if (!(err instanceof WorkspaceManagerError)) return err
   if (err.status === 503) {
-    return new HttpError(503, 'WORKSPACE_UNAVAILABLE', 'Serviciul care gestionează mediile de lucru nu răspunde. Încearcă din nou.')
+    return new HttpError(503, 'WORKSPACE_UNAVAILABLE', 'The environment service is not responding. Try again.')
   }
   console.error('workspace-manager error:', err)
-  return new HttpError(502, 'WORKSPACE_ERROR', 'Mediul de lucru al proiectului a răspuns cu o eroare. Încearcă din nou.')
+  return new HttpError(502, 'WORKSPACE_ERROR', 'The project’s environment returned an error. Try again.')
 }
 
-// The project's environment: the pod that runs its code (US14–US16). The files
+// The project’s environment: the pod that runs its code (US14–US16). The files
 // are on a volume of their own and outlive it.
 export class EnvironmentService {
   async status(project: Project): Promise<WorkspaceStatus> {

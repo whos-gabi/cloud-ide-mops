@@ -50,7 +50,7 @@ interface FileTreeProps {
   onDeleted?: (entry: FileEntry) => void
 }
 
-const NETWORK_ERROR = 'Nu s-a putut contacta serverul.'
+const NETWORK_ERROR = 'Could not reach the server.'
 
 function errorMessage(err: unknown) {
   return err instanceof ApiError ? err.message : NETWORK_ERROR
@@ -63,7 +63,7 @@ function targetDirectory(selected: FileEntry | null) {
 }
 
 function locationLabel(directory: string) {
-  return directory === ROOT_PATH ? 'rădăcină' : `${directory}/`
+  return directory === ROOT_PATH ? 'the project root' : `${directory}/`
 }
 
 /** Indentarea unui rând după adâncime; `extra` aliniază textul cu numele elementelor. */
@@ -237,7 +237,7 @@ export function FileTree({ projectId, selected, onSelect, modifiedPaths, onDelet
     if (!draft || creating) return
     const name = draftName.trim()
     if (!name) {
-      setDraftError('Introdu un nume.')
+      setDraftError('Enter a name.')
       return
     }
 
@@ -399,7 +399,7 @@ export function FileTree({ projectId, selected, onSelect, modifiedPaths, onDelet
 
   const renderDraft = (depth: number) => {
     if (!draft) return null
-    const kind = draft.type === 'file' ? 'fișier' : 'director'
+    const kind = draft.type === 'file' ? 'file' : 'folder'
     const where = locationLabel(draft.parent)
 
     return (
@@ -418,8 +418,8 @@ export function FileTree({ projectId, selected, onSelect, modifiedPaths, onDelet
             autoComplete="off"
             spellCheck={false}
             value={draftName}
-            placeholder={`nume ${kind} în ${where}`}
-            aria-label={`Nume ${kind} nou în ${where}`}
+            placeholder={`${kind} name in ${where}`}
+            aria-label={`New ${kind} name in ${where}`}
             aria-invalid={draftError ? true : undefined}
             aria-describedby={draftError ? draftErrorId : undefined}
             disabled={creating}
@@ -478,16 +478,16 @@ export function FileTree({ projectId, selected, onSelect, modifiedPaths, onDelet
             )}
             <span className="tree-name">{entry.name}</span>
             {modifiedPaths?.has(entry.path) && (
-              <span className="modified-dot" title="Modificări nesalvate">
-                <span className="sr-only">(nesalvat)</span>
+              <span className="modified-dot" title="Unsaved changes">
+                <span className="sr-only">(unsaved)</span>
               </span>
             )}
           </button>
           <button
             type="button"
             className="tree-delete"
-            aria-label={`Șterge ${entry.name}`}
-            title={`Șterge ${entry.name}`}
+            aria-label={`Delete ${entry.name}`}
+            title={`Delete ${entry.name}`}
             onClick={() => requestDelete(entry)}
           >
             <TrashIcon />
@@ -519,20 +519,20 @@ export function FileTree({ projectId, selected, onSelect, modifiedPaths, onDelet
         {(!dir || dir.status === 'loading') && (
           <li {...statusProps}>
             <span className="spinner" aria-hidden="true" />
-            {isRoot ? 'Se încarcă fișierele…' : 'Se încarcă…'}
+            {isRoot ? 'Loading files…' : 'Loading…'}
           </li>
         )}
         {dir?.status === 'error' && (
           <li {...statusProps} className={`${statusProps.className} is-error`}>
             <span role="alert">{dir.error}</span>
             <button type="button" className="alert-action" onClick={() => loadDirectory(path)}>
-              Încearcă din nou
+              Try again
             </button>
           </li>
         )}
         {dir?.status === 'ready' && entries.length === 0 && !draftHere && (
           <li {...statusProps} className={`${statusProps.className} is-muted`}>
-            {isRoot ? 'Proiectul nu are fișiere.' : 'Gol'}
+            {isRoot ? 'This project has no files.' : 'Empty'}
           </li>
         )}
       </>
@@ -545,37 +545,37 @@ export function FileTree({ projectId, selected, onSelect, modifiedPaths, onDelet
     <section className="explorer" aria-labelledby={titleId}>
       <div className="explorer-header">
         <h2 id={titleId} className="explorer-title">
-          Fișiere
+          Explorer
         </h2>
         <div className="explorer-actions">
           <button
             type="button"
             className="explorer-action"
-            title={`Fișier nou în ${target}`}
+            title={`New file in ${target}`}
             onClick={() => startCreate('file')}
             disabled={creating}
           >
             <FilePlusIcon />
-            <span>Fișier nou</span>
+            <span>New file</span>
           </button>
           <button
             type="button"
             className="explorer-action"
-            title={`Director nou în ${target}`}
+            title={`New folder in ${target}`}
             onClick={() => startCreate('directory')}
             disabled={creating}
           >
             <FolderPlusIcon />
-            <span>Director nou</span>
+            <span>New folder</span>
           </button>
         </div>
       </div>
 
       <p className="explorer-target">
-        Elementele noi se creează în <code>{target}</code>
+        New items go in <code>{target}</code>
         {selected && (
           <button type="button" className="explorer-target-reset" onClick={() => onSelect(null)}>
-            Creează în rădăcină
+            Use project root
           </button>
         )}
       </p>
@@ -596,9 +596,9 @@ export function FileTree({ projectId, selected, onSelect, modifiedPaths, onDelet
         <ConfirmDialog
           title={
             pendingDelete.type === 'directory' ? (
-              <>Ștergi directorul „{pendingDelete.name}” și tot ce conține?</>
+              <>Delete folder "{pendingDelete.name}" and everything in it?</>
             ) : (
-              <>Ștergi fișierul „{pendingDelete.name}”?</>
+              <>Delete file "{pendingDelete.name}"?</>
             )
           }
           message={
@@ -608,11 +608,11 @@ export function FileTree({ projectId, selected, onSelect, modifiedPaths, onDelet
                   <code>{pendingDelete.path}</code>
                 </p>
               )}
-              <p>Acțiunea nu poate fi anulată.</p>
+              <p>This can't be undone.</p>
             </>
           }
-          confirmLabel="Șterge"
-          busyLabel="Se șterge…"
+          confirmLabel="Delete"
+          busyLabel="Deleting…"
           busy={deleting}
           error={deleteError}
           onConfirm={() => void confirmDelete()}

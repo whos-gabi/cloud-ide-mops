@@ -85,7 +85,7 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
         } else {
           setState({
             status: 'error',
-            message: err instanceof ApiError ? err.message : 'Nu s-a putut contacta serverul.',
+            message: err instanceof ApiError ? err.message : 'Could not reach the server.',
           })
         }
       },
@@ -121,7 +121,7 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
         <main className="card">
           <div className="loading-state" role="status">
             <span className="spinner" aria-hidden="true" />
-            Se încarcă proiectul…
+            Loading project…
           </div>
         </main>
       </div>
@@ -132,10 +132,10 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
     return (
       <div className="layout layout-message">
         <main className="card">
-          <h1 className="card-title">Proiectul nu există.</h1>
-          <p className="card-subtitle">Poate a fost șters sau linkul nu este corect.</p>
+          <h1 className="card-title">Project not found.</h1>
+          <p className="card-subtitle">It may have been deleted, or the link is wrong.</p>
           <Link to="/dashboard" className="btn-primary btn-link">
-            Înapoi la proiectele mele
+            Back to my projects
           </Link>
         </main>
       </div>
@@ -147,13 +147,13 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
       <div className="layout layout-message">
         <main className="card">
           <div className="alert err alert-row" role="alert">
-            <span>Nu am putut încărca proiectul. {state.message}</span>
+            <span>Could not load the project. {state.message}</span>
             <button type="button" className="alert-action" onClick={retry}>
-              Încearcă din nou
+              Try again
             </button>
           </div>
           <Link to="/dashboard" className="back-link">
-            <span aria-hidden="true">←</span> Proiectele mele
+            <span aria-hidden="true">←</span> My projects
           </Link>
         </main>
       </div>
@@ -167,7 +167,7 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
     <div className="workspace-page">
       <header className="workspace-header">
         <Link to="/dashboard" className="back-link">
-          <span aria-hidden="true">←</span> Proiectele mele
+          <span aria-hidden="true">←</span> My projects
         </Link>
         <div className="workspace-title">
           <h1 className="workspace-name" title={project.name}>
@@ -183,7 +183,7 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
           onClick={handleLogout}
           disabled={loggingOut}
         >
-          {loggingOut ? 'Se deconectează...' : 'Deconectare'}
+          {loggingOut ? 'Logging out…' : 'Log out'}
         </button>
       </header>
 
@@ -224,10 +224,10 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
 
       {pendingClose && (
         <ConfirmDialog
-          title={<>Închizi „{pendingClose.name}” fără să salvezi?</>}
-          message={<p>Modificările nesalvate din acest fișier se pierd.</p>}
-          confirmLabel="Închide fără salvare"
-          busyLabel="Se închide…"
+          title={<>Close "{pendingClose.name}" without saving?</>}
+          message={<p>Your unsaved changes to this file will be lost.</p>}
+          confirmLabel="Close without saving"
+          busyLabel="Closing…"
           busy={false}
           error={null}
           onConfirm={() => {
@@ -241,16 +241,16 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
       {(blocker.state === 'blocked' || confirmLogout) && (
         <ConfirmDialog
           title={
-            confirmLogout ? 'Te deconectezi fără să salvezi?' : 'Pleci din proiect fără să salvezi?'
+            confirmLogout ? 'Log out without saving?' : 'Leave the project without saving?'
           }
           message={
             <p>
-              {unsaved === 1 ? 'Un fișier are' : `${unsaved} fișiere au`} modificări nesalvate, care se
-              pierd.
+              {unsaved === 1 ? 'One file has' : `${unsaved} files have`} unsaved changes that will be
+              lost.
             </p>
           }
-          confirmLabel={confirmLogout ? 'Deconectează-te' : 'Pleacă fără salvare'}
-          busyLabel="Se deconectează…"
+          confirmLabel={confirmLogout ? 'Log out' : 'Leave without saving'}
+          busyLabel="Logging out…"
           busy={loggingOut}
           error={null}
           onConfirm={() => {
@@ -286,9 +286,9 @@ class EditorErrorBoundary extends Component<{ children: ReactNode }, { failed: b
     if (!this.state.failed) return this.props.children
     return (
       <div className="alert err alert-row" role="alert">
-        <span>Editorul nu s-a putut încărca. Reîncarcă pagina.</span>
+        <span>The editor failed to load. Reload the page.</span>
         <button type="button" className="alert-action" onClick={() => window.location.reload()}>
-          Reîncarcă
+          Reload
         </button>
       </div>
     )
@@ -299,16 +299,16 @@ function EmptyEditor({ selected }: { selected: FileEntry | null }) {
   return (
     <div className="workspace-placeholder">
       <p className="empty-title">
-        Selectează un fișier <span className="only-wide">din stânga</span>
-        <span className="only-narrow">de mai sus</span> ca să-l deschizi în editor.
+        Select a file <span className="only-wide">on the left</span>
+        <span className="only-narrow">above</span> to open it in the editor.
       </p>
       <p>
         {selected ? (
           <>
-            Fișierele și directoarele noi se vor crea în <code>{selected.path}/</code>.
+            New files and folders will be created in <code>{selected.path}/</code>.
           </>
         ) : (
-          'Sau creează unul cu „Fișier nou”.'
+          'Or create one with "New file".'
         )}
       </p>
     </div>
@@ -351,7 +351,7 @@ function EditorPanel({
 
   return (
     <article className="file-view" aria-label="Editor">
-      <div className="editor-tabs" role="tablist" aria-label="Fișiere deschise">
+      <div className="editor-tabs" role="tablist" aria-label="Open files">
         {files.map((file) => {
           const isActive = file.path === active?.path
           const modified = isDirty(file)
@@ -367,16 +367,16 @@ function EditorPanel({
               >
                 {file.name}
                 {modified && (
-                  <span className="modified-dot" title="Modificări nesalvate">
-                    <span className="sr-only">(nesalvat)</span>
+                  <span className="modified-dot" title="Unsaved changes">
+                    <span className="sr-only">(unsaved)</span>
                   </span>
                 )}
               </button>
               <button
                 type="button"
                 className="editor-tab-close"
-                aria-label={`Închide ${file.name}`}
-                title="Închide"
+                aria-label={`Close ${file.name}`}
+                title="Close"
                 onClick={() => onClose(file)}
               >
                 ×
@@ -395,50 +395,50 @@ function EditorPanel({
               {active.name}
             </h2>
             <span className={`save-state${dirty ? ' is-dirty' : ''}`} role="status">
-              {active.saving ? 'Se salvează…' : dirty ? 'Modificări nesalvate' : active.status === 'ready' ? 'Salvat' : ''}
+              {active.saving ? 'Saving…' : dirty ? 'Unsaved changes' : active.status === 'ready' ? 'Saved' : ''}
             </span>
             <button
               type="button"
               className="btn-primary btn-save"
               onClick={() => onSave(active.path)}
               disabled={!dirty || active.saving}
-              title="Salvează (Ctrl+S / ⌘S)"
+              title="Save (Ctrl+S / ⌘S)"
             >
-              Salvează
+              Save
             </button>
           </header>
 
           {active.restored && dirty && (
             <div className="alert ok" role="status">
-              Am recuperat modificările nesalvate din acest tab. Salvează-le sau închide fila ca să renunți la ele.
+              We restored unsaved changes from this tab. Save them, or close the tab to discard them.
             </div>
           )}
 
           {active.saveError && (
             <div className="alert err" role="alert">
-              Nu am putut salva fișierul. {active.saveError}
+              Could not save the file. {active.saveError}
             </div>
           )}
 
           {active.status === 'loading' && (
             <div className="workspace-placeholder" role="status">
               <span className="spinner" aria-hidden="true" />
-              Se deschide fișierul…
+              Opening file…
             </div>
           )}
 
           {active.status === 'conflict' && (
             <div className="alert err conflict-alert" role="alert">
               <p>
-                Ai modificări nesalvate recuperate pentru acest fișier, dar fișierul s-a schimbat pe
-                server între timp. Ce păstrezi?
+                You have restored unsaved changes for this file, but the file changed on the server in
+                the meantime. Which version do you keep?
               </p>
               <div className="conflict-actions">
                 <button type="button" className="btn-secondary" onClick={() => onResolveConflict(active.path, false)}>
-                  Versiunea de pe server
+                  Server version
                 </button>
                 <button type="button" className="btn-secondary" onClick={() => onResolveConflict(active.path, true)}>
-                  Modificările mele
+                  My changes
                 </button>
               </div>
             </div>
@@ -446,9 +446,9 @@ function EditorPanel({
 
           {active.status === 'error' && (
             <div className="alert err alert-row" role="alert">
-              <span>Nu am putut deschide fișierul. {active.error}</span>
+              <span>Could not open the file. {active.error}</span>
               <button type="button" className="alert-action" onClick={() => onRetry(active.path)}>
-                Încearcă din nou
+                Try again
               </button>
             </div>
           )}
@@ -462,7 +462,7 @@ function EditorPanel({
               fallback={
                 <div className="loading-state" role="status">
                   <span className="spinner" aria-hidden="true" />
-                  Se încarcă editorul…
+                  Loading editor…
                 </div>
               }
             >

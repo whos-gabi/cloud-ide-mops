@@ -48,7 +48,7 @@ export function LoginPage() {
           setError(err.message)
         }
       } else {
-        setError('Nu s-a putut contacta serverul.')
+        setError('Could not reach the server.')
       }
     } finally {
       setSubmitting(false)
@@ -60,14 +60,14 @@ export function LoginPage() {
       <header className="brand">
         <span className="brand-badge">&lt;/&gt; Workspace</span>
         <h1>Cloud IDE</h1>
-        <p className="tagline">Scrii, rulezi și imporți cod din GitHub, direct din browser.</p>
+        <p className="tagline">Write, run and import code from GitHub, right in your browser.</p>
       </header>
 
       <main className="card">
         <div className="tabs">
-          <span className="tab active">Autentificare</span>
+          <span className="tab active">Sign in</span>
           <Link to="/register" className="tab">
-            Cont nou
+            Sign up
           </Link>
         </div>
 
@@ -76,12 +76,12 @@ export function LoginPage() {
 
         <form className="form" onSubmit={handleSubmit}>
           <div className="field">
-            <label htmlFor="email">Adresă de email</label>
+            <label htmlFor="email">Email</label>
             <input
               id="email"
               type="email"
               autoComplete="email"
-              placeholder="nume@exemplu.ro"
+              placeholder="name@example.com"
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value)
@@ -95,7 +95,7 @@ export function LoginPage() {
           </div>
 
           <div className="field">
-            <label htmlFor="password">Parolă</label>
+            <label htmlFor="password">Password</label>
             <input
               id="password"
               type="password"
@@ -114,7 +114,7 @@ export function LoginPage() {
           </div>
 
           <button type="submit" className="btn-primary" disabled={submitting}>
-            {submitting ? 'Se conectează...' : 'Intră în workspace'}
+            {submitting ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
       </main>

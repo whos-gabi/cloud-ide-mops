@@ -19,7 +19,7 @@ interface ProjectListProps {
   onDeleted: (projectId: string) => void
 }
 
-const dateTimeFormat = new Intl.DateTimeFormat('ro-RO', {
+const dateTimeFormat = new Intl.DateTimeFormat('en-GB', {
   dateStyle: 'medium',
   timeStyle: 'short',
 })
@@ -30,7 +30,7 @@ function formatDateTime(iso: string) {
 }
 
 const errorMessage = (err: unknown) =>
-  err instanceof ApiError ? err.message : 'Nu s-a putut contacta serverul.'
+  err instanceof ApiError ? err.message : 'Could not reach the server.'
 
 export function ProjectList({
   projects,
@@ -80,16 +80,16 @@ export function ProjectList({
     <section className="card" aria-labelledby="projects-title">
       <div className="card-header">
         <h2 id="projects-title" className="card-title">
-          Proiectele mele
+          My projects
         </h2>
         {projects.length > 0 && <span className="count-pill">{projects.length}</span>}
       </div>
 
       {status === 'error' && (
         <div className="alert err alert-row" role="alert">
-          <span>Nu am putut încărca proiectele. {error}</span>
+          <span>Could not load your projects. {error}</span>
           <button type="button" className="alert-action" onClick={onRetry}>
-            Încearcă din nou
+            Try again
           </button>
         </div>
       )}
@@ -97,16 +97,16 @@ export function ProjectList({
       {status === 'loading' && projects.length === 0 && (
         <div className="loading-state" role="status">
           <span className="spinner" aria-hidden="true" />
-          Se încarcă proiectele…
+          Loading projects…
         </div>
       )}
 
       {status === 'ready' && projects.length === 0 && (
         <div className="empty-state">
-          <p className="empty-title">Nu ai încă niciun proiect.</p>
-          <p>Alege un nume și un limbaj și îți pregătim mediul de lucru.</p>
+          <p className="empty-title">You don't have any projects yet.</p>
+          <p>Pick a name and a language and we'll set up the environment.</p>
           <button type="button" className="btn-primary empty-action" onClick={onCreateClick}>
-            Creează un proiect
+            Create a project
           </button>
         </div>
       )}
@@ -134,8 +134,8 @@ export function ProjectList({
                   <button
                     type="button"
                     className="icon-action"
-                    aria-label={`Redenumește proiectul ${project.name}`}
-                    title="Redenumește"
+                    aria-label={`Rename project ${project.name}`}
+                    title="Rename"
                     disabled={renameSaving}
                     onClick={() => setRenamingId(project.id)}
                   >
@@ -144,8 +144,8 @@ export function ProjectList({
                   <button
                     type="button"
                     className="icon-action is-danger"
-                    aria-label={`Șterge proiectul ${project.name}`}
-                    title="Șterge"
+                    aria-label={`Delete project ${project.name}`}
+                    title="Delete"
                     disabled={renameSaving}
                     onClick={() => setPendingDelete(project)}
                   >
@@ -160,14 +160,14 @@ export function ProjectList({
 
       {pendingDelete && (
         <ConfirmDialog
-          title={<>Ștergi proiectul „{pendingDelete.name}”?</>}
+          title={<>Delete project "{pendingDelete.name}"?</>}
           message={
             <p>
-              Se șterg și toate fișierele lui și mediul de lucru. Acțiunea nu poate fi anulată.
+              All of its files and its environment are deleted too. This can't be undone.
             </p>
           }
-          confirmLabel="Șterge proiectul"
-          busyLabel="Se șterge…"
+          confirmLabel="Delete project"
+          busyLabel="Deleting…"
           busy={deleting}
           error={deleteError}
           onConfirm={() => void confirmDelete()}
@@ -188,7 +188,7 @@ function ProjectRow({ project, isNew }: { project: Project; isNew: boolean }) {
       <div className="project-info">
         <span className="project-name">{project.name}</span>
         <span className="project-meta">
-          Modificat <time dateTime={project.updatedAt}>{formatDateTime(project.updatedAt)}</time>
+          Edited <time dateTime={project.updatedAt}>{formatDateTime(project.updatedAt)}</time>
         </span>
       </div>
       <span className="lang-badge" data-language={project.language}>
@@ -228,7 +228,7 @@ function RenameForm({
 
     const trimmed = name.trim()
     if (!trimmed) {
-      setError('Introdu numele proiectului.')
+      setError('Enter a project name.')
       return
     }
     if (trimmed === project.name) {
@@ -279,10 +279,10 @@ function RenameForm({
           aria-describedby={error ? errorId : undefined}
         />
         <button type="submit" className="btn-primary rename-save" disabled={saving}>
-          {saving ? 'Se salvează…' : 'Salvează'}
+          {saving ? 'Saving…' : 'Save'}
         </button>
         <button type="button" className="btn-secondary" onClick={() => onDone(null)} disabled={saving}>
-          Anulează
+          Cancel
         </button>
       </div>
       {error && (

@@ -10,7 +10,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   const token = readSessionToken(req)
   const user = token ? await sessionService.findUser(token) : null
   if (!user) {
-    throw new HttpError(401, 'UNAUTHENTICATED', 'Trebuie să te autentifici.')
+    throw new HttpError(401, 'UNAUTHENTICATED', 'You need to sign in.')
   }
   req.user = user
   next()
