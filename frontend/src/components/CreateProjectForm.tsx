@@ -9,6 +9,9 @@ import {
   type Project,
 } from '../types/project'
 
+// Lista goală de proiecte (US05) trimite aici, la câmpul pentru nume.
+export const PROJECT_NAME_INPUT_ID = 'project-name'
+
 interface CreateProjectFormProps {
   onCreated: (project: Project) => void
 }
@@ -129,14 +132,14 @@ export function CreateProjectForm({ onCreated }: CreateProjectFormProps) {
       <form className="form" onSubmit={handleSubmit} noValidate aria-busy={submitting}>
         <div className="field">
           <div className="field-label-row">
-            <label htmlFor="project-name">Nume proiect</label>
+            <label htmlFor={PROJECT_NAME_INPUT_ID}>Nume proiect</label>
             <span className="field-counter">
               {name.length}/{PROJECT_NAME_MAX_LENGTH}
             </span>
           </div>
           <input
             ref={nameRef}
-            id="project-name"
+            id={PROJECT_NAME_INPUT_ID}
             type="text"
             autoComplete="off"
             placeholder="ex. Algoritmi – tema 1"

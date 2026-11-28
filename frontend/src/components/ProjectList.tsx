@@ -8,6 +8,8 @@ interface ProjectListProps {
   error: string | null
   recentId: string | null
   onRetry: () => void
+  // Lista goală are un buton care duce la formularul de creare.
+  onCreateClick: () => void
 }
 
 const dateTimeFormat = new Intl.DateTimeFormat('ro-RO', {
@@ -20,7 +22,14 @@ function formatDateTime(iso: string) {
   return Number.isNaN(date.getTime()) ? iso : dateTimeFormat.format(date)
 }
 
-export function ProjectList({ projects, status, error, recentId, onRetry }: ProjectListProps) {
+export function ProjectList({
+  projects,
+  status,
+  error,
+  recentId,
+  onRetry,
+  onCreateClick,
+}: ProjectListProps) {
   return (
     <section className="card" aria-labelledby="projects-title">
       <div className="card-header">
@@ -49,7 +58,10 @@ export function ProjectList({ projects, status, error, recentId, onRetry }: Proj
       {status === 'ready' && projects.length === 0 && (
         <div className="empty-state">
           <p className="empty-title">Nu ai încă niciun proiect.</p>
-          <p>Creează primul mai jos.</p>
+          <p>Alege un nume și un limbaj și îți pregătim mediul de lucru.</p>
+          <button type="button" className="btn-primary empty-action" onClick={onCreateClick}>
+            Creează un proiect
+          </button>
         </div>
       )}
 

@@ -455,6 +455,14 @@ body {
   font-weight: 500;
 }
 
+/* Butonul din lista goală de proiecte (US05). */
+.btn-primary.empty-action {
+  width: auto;
+  margin-top: 0.9rem;
+  padding: 0.55rem 1.1rem;
+  font-size: 0.85rem;
+}
+
 .project-list {
   list-style: none;
   display: flex;

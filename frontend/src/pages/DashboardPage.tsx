@@ -1,13 +1,24 @@
+import { CreateProjectForm, PROJECT_NAME_INPUT_ID } from '../components/CreateProjectForm'
+import { ProjectList } from '../components/ProjectList'
 import { StatusBar } from '../components/StatusBar'
 import { useAuth } from '../context/AuthContext'
+import { useProjects } from '../hooks/useProjects'
+
+// Duce utilizatorul la formularul de creare și pune cursorul pe nume.
+function goToCreateForm() {
+  const input = document.getElementById(PROJECT_NAME_INPUT_ID)
+  input?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  input?.focus({ preventScroll: true })
+}
 
 export function DashboardPage() {
   const { user } = useAuth()
+  const { projects, status, error, recentId, reload, addProject } = useProjects()
 
   if (!user) return null
 
   return (
-    <div className="layout">
+    <div className="layout layout-wide">
       <header className="brand">
         <h1>Cloud IDE</h1>
         <p className="tagline">Bine ai revenit în spațiul tău de lucru.</p>
@@ -37,6 +48,17 @@ export function DashboardPage() {
           </div>
         </div>
       </main>
+
+      <ProjectList
+        projects={projects}
+        status={status}
+        error={error}
+        recentId={recentId}
+        onRetry={reload}
+        onCreateClick={goToCreateForm}
+      />
+
+      <CreateProjectForm onCreated={addProject} />
 
       <StatusBar />
     </div>
