@@ -10,9 +10,13 @@ import (
 	"testing"
 
 	"github.com/whos-gabi/cloud-ide-mops/workspace-manager/internal/clientkube"
+	autoscalingv1 "k8s.io/api/autoscaling/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/kubernetes/fake"
+	k8stesting "k8s.io/client-go/testing"
 )
 
 func canceledContext() context.Context {
@@ -305,4 +309,224 @@ func TestDeleteDirectoryCallsTheFileAgent(t *testing.T) {
 	if got != "DELETE /directories?path=src%2Flib" {
 		t.Fatalf("unexpected file agent request %q", got)
 	}
+}
+
+// US16 · Ștergere mediu
+
+func createTestWorkspace(t *testing.T, service *WorkspaceService) {
+	t.Helper()
+	if err := service.CreateWorkspace(context.Background(), CreateWorkspaceRequest{WorkspaceID: "ws-1", UserID: "user-1"}); err != nil {
+		t.Fatalf("create workspace: %v", err)
+	}
+}
+
+func TestDeleteEnvironmentKeepsThePVC(t *testing.T) {
+	service, clientset := newFakeKubernetesService(t)
+	ctx := context.Background()
+	createTestWorkspace(t, service)
+
+	if err := service.DeleteEnvironment(ctx, "ws-1"); err != nil {
+		t.Fatalf("delete environment: %v", err)
+	}
+
+	if _, err := clientset.AppsV1().Deployments("cloud-ide").Get(ctx, "ws-1", metav1.GetOptions{}); !apierrors.IsNotFound(err) {
+		t.Fatalf("expected deployment to be gone, got %v", err)
+	}
+	if _, err := clientset.CoreV1().Services("cloud-ide").Get(ctx, "ws-1", metav1.GetOptions{}); !apierrors.IsNotFound(err) {
+		t.Fatalf("expected service to be gone, got %v", err)
+	}
+	if _, err := clientset.CoreV1().PersistentVolumeClaims("cloud-ide").Get(ctx, "ws-1-pvc", metav1.GetOptions{}); err != nil {
+		t.Fatalf("expected pvc to stay, got %v", err)
+	}
+
+	status, err := service.GetWorkspaceStatus(ctx, "ws-1")
+	if err != nil || status != "deleted" {
+		t.Fatalf("expected status deleted, got %q, %v", status, err)
+	}
+
+	// Deleting it again is not an error.
+	if err := service.DeleteEnvironment(ctx, "ws-1"); err != nil {
+		t.Fatalf("delete deleted environment: %v", err)
+	}
+}
+
+func TestDeleteEnvironmentOfAMissingWorkspaceIsNotFound(t *testing.T) {
+	service, _ := newFakeKubernetesService(t)
+
+	err := service.DeleteEnvironment(context.Background(), "ws-gone")
+
+	if !apierrors.IsNotFound(err) {
+		t.Fatalf("expected a not-found error, got %v", err)
+	}
+}
+
+func TestStartRecreatesADeletedEnvironmentOnTheSamePVC(t *testing.T) {
+	service, clientset := newFakeKubernetesService(t)
+	ctx := context.Background()
+	createTestWorkspace(t, service)
+	if err := service.DeleteEnvironment(ctx, "ws-1"); err != nil {
+		t.Fatalf("delete environment: %v", err)
+	}
+
+	if err := service.StartWorkspace(ctx, "ws-1"); err != nil {
+		t.Fatalf("start workspace: %v", err)
+	}
+
+	deployment, err := clientset.AppsV1().Deployments("cloud-ide").Get(ctx, "ws-1", metav1.GetOptions{})
+	if err != nil {
+		t.Fatalf("expected a new deployment, got %v", err)
+	}
+	if deployment.Spec.Replicas == nil || *deployment.Spec.Replicas != 1 {
+		t.Fatalf("expected one replica, got %v", deployment.Spec.Replicas)
+	}
+	if deployment.Labels["user-id"] != "user-1" {
+		t.Fatalf("expected the owner's label, got %v", deployment.Labels)
+	}
+	if claim := deployment.Spec.Template.Spec.Volumes[0].PersistentVolumeClaim; claim == nil || claim.ClaimName != "ws-1-pvc" {
+		t.Fatalf("expected the old pvc to be mounted, got %+v", deployment.Spec.Template.Spec.Volumes)
+	}
+	if _, err := clientset.CoreV1().Services("cloud-ide").Get(ctx, "ws-1", metav1.GetOptions{}); err != nil {
+		t.Fatalf("expected a new service, got %v", err)
+	}
+	if status, _ := service.GetWorkspaceStatus(ctx, "ws-1"); status == "deleted" {
+		t.Fatal("status still says deleted after start")
+	}
+}
+
+func TestStartOfAMissingWorkspaceIsNotFound(t *testing.T) {
+	service, _ := newFakeKubernetesService(t)
+
+	err := service.StartWorkspace(context.Background(), "ws-gone")
+
+	if !apierrors.IsNotFound(err) {
+		t.Fatalf("expected a not-found error, got %v", err)
+	}
+}
+
+func TestFileCallOnADeletedEnvironmentIsUnavailable(t *testing.T) {
+	service, _ := newFakeKubernetesService(t)
+	createTestWorkspace(t, service)
+	if err := service.DeleteEnvironment(context.Background(), "ws-1"); err != nil {
+		t.Fatalf("delete environment: %v", err)
+	}
+	url := closedServerURL()
+	service.fileAgentBaseURL = func(string) string { return url }
+
+	_, err := service.ReadFile(context.Background(), "ws-1", "a.txt")
+
+	if !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("expected ErrUnavailable, got %v", err)
+	}
+}
+
+func TestStartRestoresAServiceLostToAnOverlappingDelete(t *testing.T) {
+	service, clientset := newFakeKubernetesService(t)
+	ctx := context.Background()
+	createTestWorkspace(t, service)
+	// A delete that removed only the Service before a start recreated the Deployment.
+	if err := clientset.CoreV1().Services("cloud-ide").Delete(ctx, "ws-1", metav1.DeleteOptions{}); err != nil {
+		t.Fatalf("delete service: %v", err)
+	}
+	// The fake clientset has no scale subresource; answer it like the API server.
+	scaled := false
+	clientset.PrependReactor("*", "deployments", func(action k8stesting.Action) (bool, runtime.Object, error) {
+		if action.GetSubresource() != "scale" {
+			return false, nil, nil
+		}
+		if action.GetVerb() == "update" {
+			scaled = true
+		}
+		return true, &autoscalingv1.Scale{ObjectMeta: metav1.ObjectMeta{Name: "ws-1", Namespace: "cloud-ide"}}, nil
+	})
+
+	if err := service.StartWorkspace(ctx, "ws-1"); err != nil {
+		t.Fatalf("start workspace: %v", err)
+	}
+
+	if !scaled {
+		t.Fatal("the existing deployment was not scaled up")
+	}
+	if _, err := clientset.CoreV1().Services("cloud-ide").Get(ctx, "ws-1", metav1.GetOptions{}); err != nil {
+		t.Fatalf("expected the service to be back, got %v", err)
+	}
+}
+
+func TestNothingIsBuiltOnAPVCThatIsBeingDeleted(t *testing.T) {
+	service, clientset := newFakeKubernetesService(t)
+	ctx := context.Background()
+	createTestWorkspace(t, service)
+	if err := service.DeleteEnvironment(ctx, "ws-1"); err != nil {
+		t.Fatalf("delete environment: %v", err)
+	}
+	// The project is being deleted: Kubernetes keeps the PVC, with a deletion
+	// timestamp, until its pods are gone.
+	pvc, err := clientset.CoreV1().PersistentVolumeClaims("cloud-ide").Get(ctx, "ws-1-pvc", metav1.GetOptions{})
+	if err != nil {
+		t.Fatalf("get pvc: %v", err)
+	}
+	now := metav1.Now()
+	pvc.DeletionTimestamp = &now
+	if _, err := clientset.CoreV1().PersistentVolumeClaims("cloud-ide").Update(ctx, pvc, metav1.UpdateOptions{}); err != nil {
+		t.Fatalf("update pvc: %v", err)
+	}
+
+	if err := service.StartWorkspace(ctx, "ws-1"); !apierrors.IsNotFound(err) {
+		t.Fatalf("expected a not-found error, got %v", err)
+	}
+	if _, err := clientset.AppsV1().Deployments("cloud-ide").Get(ctx, "ws-1", metav1.GetOptions{}); !apierrors.IsNotFound(err) {
+		t.Fatalf("no deployment may be created, got %v", err)
+	}
+	if _, err := service.GetWorkspaceStatus(ctx, "ws-1"); !apierrors.IsNotFound(err) {
+		t.Fatalf("expected status to be not found, got %v", err)
+	}
+}
+
+func TestStartBacksOffWhenTheWorkspaceIsDeletedMeanwhile(t *testing.T) {
+	service, clientset := newFakeKubernetesService(t)
+	ctx := context.Background()
+	createTestWorkspace(t, service)
+	if err := service.DeleteEnvironment(ctx, "ws-1"); err != nil {
+		t.Fatalf("delete environment: %v", err)
+	}
+	// The project is deleted while the start runs: its PVC disappears right after
+	// the start creates the Service.
+	clientset.PrependReactor("create", "services", func(action k8stesting.Action) (bool, runtime.Object, error) {
+		_ = clientset.Tracker().Delete(corev1Resource("persistentvolumeclaims"), "cloud-ide", "ws-1-pvc")
+		return false, nil, nil
+	})
+
+	err := service.StartWorkspace(ctx, "ws-1")
+
+	if !apierrors.IsNotFound(err) {
+		t.Fatalf("expected a not-found error, got %v", err)
+	}
+	if _, err := clientset.AppsV1().Deployments("cloud-ide").Get(ctx, "ws-1", metav1.GetOptions{}); !apierrors.IsNotFound(err) {
+		t.Fatalf("the deployment must be removed again, got %v", err)
+	}
+	if _, err := clientset.CoreV1().Services("cloud-ide").Get(ctx, "ws-1", metav1.GetOptions{}); !apierrors.IsNotFound(err) {
+		t.Fatalf("the service must be removed again, got %v", err)
+	}
+}
+
+func TestDeleteWorkspaceDeletesThePVCFirst(t *testing.T) {
+	service, clientset := newFakeKubernetesService(t)
+	ctx := context.Background()
+	createTestWorkspace(t, service)
+	var order []string
+	clientset.PrependReactor("delete", "*", func(action k8stesting.Action) (bool, runtime.Object, error) {
+		order = append(order, action.GetResource().Resource)
+		return false, nil, nil
+	})
+
+	if err := service.DeleteWorkspace(ctx, "ws-1"); err != nil {
+		t.Fatalf("delete workspace: %v", err)
+	}
+
+	if len(order) == 0 || order[0] != "persistentvolumeclaims" {
+		t.Fatalf("expected the PVC to be deleted first, got %v", order)
+	}
+}
+
+func corev1Resource(resource string) schema.GroupVersionResource {
+	return schema.GroupVersionResource{Version: "v1", Resource: resource}
 }

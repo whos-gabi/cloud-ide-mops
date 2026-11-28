@@ -82,6 +82,7 @@ type createWorkspaceRequest struct {
 type workspaceService interface {
 	CreateWorkspace(context.Context, workspace.CreateWorkspaceRequest) error
 	DeleteWorkspace(context.Context, string) error
+	DeleteEnvironment(context.Context, string) error
 	StartWorkspace(context.Context, string) error
 	StopWorkspace(context.Context, string) error
 	GetWorkspaceStatus(context.Context, string) (string, error)
@@ -114,6 +115,7 @@ func newRouter(service workspaceService, token string) chi.Router {
 			r.Use(requireValidWorkspaceID)
 
 			r.Delete("/", deleteWorkspaceHandler(service))
+			r.Delete("/environment", deleteEnvironmentHandler(service))
 			r.Post("/start", startWorkspaceHandler(service))
 			r.Post("/stop", stopWorkspaceHandler(service))
 			r.Get("/status", workspaceStatusHandler(service))
@@ -177,7 +179,7 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		status = http.StatusServiceUnavailable
 	case apierrors.IsNotFound(err):
 		status = http.StatusNotFound
-	case apierrors.IsAlreadyExists(err):
+	case apierrors.IsAlreadyExists(err), apierrors.IsConflict(err):
 		status = http.StatusConflict
 	case apierrors.IsInvalid(err):
 		status = http.StatusBadRequest
@@ -221,6 +223,22 @@ func createWorkspaceHandler(service workspaceService) http.HandlerFunc {
 func deleteWorkspaceHandler(service workspaceService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		err := service.DeleteWorkspace(
+			r.Context(),
+			chi.URLParam(r, "workspaceID"),
+		)
+		if err != nil {
+			writeServiceError(w, err)
+			return
+		}
+
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// US16: the environment goes, the files stay.
+func deleteEnvironmentHandler(service workspaceService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		err := service.DeleteEnvironment(
 			r.Context(),
 			chi.URLParam(r, "workspaceID"),
 		)

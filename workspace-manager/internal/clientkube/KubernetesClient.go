@@ -80,6 +80,10 @@ func (k *KubernetesClient) ScaleDeployment(
 	}
 
 	scale.Spec.Replicas = replicas
+	// Unconditional: the Deployment controller updates the object's status all
+	// the time, and an update pinned to the version read above would then fail
+	// with a 409 Conflict (e.g. two starts at once, or a start right after create).
+	scale.ResourceVersion = ""
 
 	_, err = k.clientset.AppsV1().
 		Deployments(namespace).

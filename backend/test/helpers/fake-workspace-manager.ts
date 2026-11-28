@@ -16,6 +16,8 @@ export interface FakeWorkspace {
   files: Map<string, FakeEntry>
   // File requests that still answer 503, like a pod that is still starting.
   startingRequests: number
+  // US16: a deleted environment keeps its files, but answers 503 until it starts.
+  environment: 'running' | 'stopped' | 'deleted'
 }
 
 interface InjectedFailure {
@@ -105,6 +107,7 @@ export async function startFakeWorkspaceManager({
   function workspaceFor(id: string): FakeWorkspace {
     const workspace = workspaces.get(id)
     if (!workspace) throw new Answer(503, 'workspace is not reachable')
+    if (workspace.environment !== 'running') throw new Answer(503, 'workspace is not reachable')
     if (workspace.startingRequests > 0) {
       workspace.startingRequests--
       throw new Answer(503, 'workspace is not reachable')
@@ -141,6 +144,7 @@ export async function startFakeWorkspaceManager({
         userId: body.userID,
         files: new Map(),
         startingRequests: fake.startingRequests,
+        environment: 'running',
       })
       return new Answer(201)
     }
@@ -153,6 +157,33 @@ export async function startFakeWorkspaceManager({
     if (method === 'DELETE' && rest === '') {
       deleted.push(id)
       workspaces.delete(id)
+      return new Answer(204)
+    }
+
+    if (method === 'GET' && rest === '/status') {
+      const workspace = workspaces.get(id)
+      if (!workspace) return new Answer(404, 'not found')
+      if (workspace.environment !== 'running') return new Answer(200, workspace.environment)
+      return new Answer(200, workspace.startingRequests > 0 ? 'starting' : 'running')
+    }
+
+    // A deleted environment is created again: it starts like a new one.
+    if (method === 'POST' && (rest === '/start' || rest === '/stop')) {
+      const workspace = workspaces.get(id)
+      if (!workspace) return new Answer(404, 'not found')
+      if (rest === '/stop') {
+        workspace.environment = 'stopped'
+      } else {
+        if (workspace.environment !== 'running') workspace.startingRequests = fake.startingRequests
+        workspace.environment = 'running'
+      }
+      return new Answer(204)
+    }
+
+    if (method === 'DELETE' && rest === '/environment') {
+      const workspace = workspaces.get(id)
+      if (!workspace) return new Answer(404, 'not found')
+      workspace.environment = 'deleted'
       return new Answer(204)
     }
 

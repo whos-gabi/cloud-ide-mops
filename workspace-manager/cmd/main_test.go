@@ -19,13 +19,14 @@ import (
 const testToken = "test-token"
 
 type fakeWorkspaceService struct {
-	createWorkspace func(context.Context, workspace.CreateWorkspaceRequest) error
-	deleteWorkspace func(context.Context, string) error
-	startWorkspace  func(context.Context, string) error
-	readFile        func(context.Context, string, string) ([]byte, error)
-	listFiles       func(context.Context, string, string) (*workspace.FileNode, error)
-	createFile      func(context.Context, string, string, []byte) error
-	deleteDirectory func(context.Context, string, string) error
+	createWorkspace   func(context.Context, workspace.CreateWorkspaceRequest) error
+	deleteWorkspace   func(context.Context, string) error
+	deleteEnvironment func(context.Context, string) error
+	startWorkspace    func(context.Context, string) error
+	readFile          func(context.Context, string, string) ([]byte, error)
+	listFiles         func(context.Context, string, string) (*workspace.FileNode, error)
+	createFile        func(context.Context, string, string, []byte) error
+	deleteDirectory   func(context.Context, string, string) error
 }
 
 func (f *fakeWorkspaceService) CreateWorkspace(ctx context.Context, req workspace.CreateWorkspaceRequest) error {
@@ -34,6 +35,10 @@ func (f *fakeWorkspaceService) CreateWorkspace(ctx context.Context, req workspac
 
 func (f *fakeWorkspaceService) DeleteWorkspace(ctx context.Context, id string) error {
 	return f.deleteWorkspace(ctx, id)
+}
+
+func (f *fakeWorkspaceService) DeleteEnvironment(ctx context.Context, id string) error {
+	return f.deleteEnvironment(ctx, id)
 }
 
 func (f *fakeWorkspaceService) StartWorkspace(ctx context.Context, id string) error {
@@ -379,6 +384,39 @@ func TestDeleteDirectoryHandlerForwardsNotFound(t *testing.T) {
 	}
 
 	rec := serve(service, http.MethodDelete, "/workspaces/ws-1/directories?path=src", nil)
+
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected status %d, got %d", http.StatusNotFound, rec.Code)
+	}
+}
+
+func TestDeleteEnvironmentHandler(t *testing.T) {
+	var got string
+	service := &fakeWorkspaceService{
+		deleteEnvironment: func(_ context.Context, id string) error {
+			got = id
+			return nil
+		},
+	}
+
+	rec := serve(service, http.MethodDelete, "/workspaces/ws-1/environment", nil)
+
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("expected status %d, got %d", http.StatusNoContent, rec.Code)
+	}
+	if got != "ws-1" {
+		t.Fatalf("expected workspace %q, got %q", "ws-1", got)
+	}
+}
+
+func TestDeleteEnvironmentHandlerReportsMissingWorkspaceAsNotFound(t *testing.T) {
+	service := &fakeWorkspaceService{
+		deleteEnvironment: func(context.Context, string) error {
+			return apierrors.NewNotFound(schema.GroupResource{Resource: "persistentvolumeclaims"}, "ws-1-pvc")
+		},
+	}
+
+	rec := serve(service, http.MethodDelete, "/workspaces/ws-1/environment", nil)
 
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("expected status %d, got %d", http.StatusNotFound, rec.Code)
