@@ -1,74 +1,94 @@
-import { cpp } from '@codemirror/lang-cpp'
-import { java } from '@codemirror/lang-java'
-import { javascript } from '@codemirror/lang-javascript'
-import { python } from '@codemirror/lang-python'
-import { EditorState, type Extension } from '@codemirror/state'
-import { oneDark } from '@codemirror/theme-one-dark'
-import { EditorView, keymap } from '@codemirror/view'
-import { basicSetup } from 'codemirror'
+import * as monaco from 'monaco-editor'
+import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker'
+import TsWorker from 'monaco-editor/esm/vs/language/typescript/ts.worker?worker'
 import { useEffect, useRef } from 'react'
 
-// Evidențierea sintaxei după extensia fișierului (US07).
-function languageFor(path: string): Extension {
-  const extension = path.slice(path.lastIndexOf('.') + 1).toLowerCase()
+// Monaco runs its language services in web workers, bundled by Vite (no CDN).
+self.MonacoEnvironment = {
+  getWorker(_workerId, label) {
+    if (label === 'typescript' || label === 'javascript') return new TsWorker()
+    return new EditorWorker()
+  },
+}
+
+// Monaco's language id for a file, from its extension (US07).
+function languageFor(path: string): string {
+  const name = path.slice(path.lastIndexOf('/') + 1).toLowerCase()
+  const extension = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1) : ''
   switch (extension) {
     case 'py':
-      return python()
+      return 'python'
     case 'js':
     case 'mjs':
     case 'cjs':
-      return javascript()
     case 'jsx':
-      return javascript({ jsx: true })
+      return 'javascript'
     case 'ts':
     case 'mts':
     case 'cts':
-      return javascript({ typescript: true })
     case 'tsx':
-      return javascript({ jsx: true, typescript: true })
+      return 'typescript'
     case 'java':
-      return java()
+      return 'java'
     case 'c':
     case 'h':
+      return 'c'
     case 'cc':
     case 'cpp':
     case 'cxx':
     case 'hh':
     case 'hpp':
     case 'hxx':
-      return cpp()
+      return 'cpp'
+    case 'json':
+      return 'json'
+    case 'md':
+      return 'markdown'
+    case 'html':
+    case 'htm':
+      return 'html'
+    case 'css':
+      return 'css'
+    case 'sh':
+      return 'shell'
+    case 'yml':
+    case 'yaml':
+      return 'yaml'
     default:
-      return []
+      return 'plaintext'
   }
 }
 
-const editorTheme = EditorView.theme({
-  '&': { height: '100%', fontSize: '0.875rem' },
-  '.cm-scroller': {
-    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-    lineHeight: '1.55',
-  },
-})
+export interface CursorPosition {
+  line: number
+  column: number
+}
 
 interface CodeEditorProps {
-  // Deschiderea fișierului (id-ul filei); fiecare își păstrează textul, cursorul
-  // și istoricul de undo. O filă închisă și redeschisă pornește de la zero.
+  // The open file (its tab id); each one keeps its own text, cursor, scroll
+  // and undo history. A tab closed and opened again starts fresh.
   docId: string
-  // Calea fișierului: alege limbajul și e trimisă înapoi la onChange/onSave.
+  // The file's path: picks the language and is passed back to onChange/onSave.
   path: string
-  // Conținutul cu care pornește editorul când fila e afișată prima dată.
+  // What the editor starts with the first time the tab is shown.
   initialContent: string
-  // Filele încă deschise; stările celorlalte sunt uitate.
+  // Tabs still open; the models of the others are disposed.
   openDocIds: readonly string[]
   readOnly?: boolean
   onChange: (path: string, content: string) => void
   // Ctrl+S / Cmd+S.
   onSave: (path: string) => void
+  onCursorChange?: (position: CursorPosition) => void
+}
+
+interface Doc {
+  model: monaco.editor.ITextModel
+  viewState: monaco.editor.ICodeEditorViewState | null
 }
 
 /**
- * Editorul de cod (CodeMirror 6): numere de linie, evidențierea sintaxei,
- * indentare automată, căutare (Ctrl+F) și undo/redo.
+ * The code editor: Monaco, the editor of VS Code (minimap, multi-cursor,
+ * F1 command palette, find/replace, IntelliSense for JS/TS).
  */
 export function CodeEditor({
   docId,
@@ -78,76 +98,104 @@ export function CodeEditor({
   readOnly = false,
   onChange,
   onSave,
+  onCursorChange,
 }: CodeEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null)
-  const viewRef = useRef<EditorView | null>(null)
-  const statesRef = useRef(new Map<string, EditorState>())
+  const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null)
+  const docsRef = useRef(new Map<string, Doc>())
   const docIdRef = useRef(docId)
   const pathRef = useRef(path)
-  // Ultimele callback-uri, fără să reconstruim editorul la fiecare randare.
-  const callbacks = useRef({ onChange, onSave })
-  callbacks.current = { onChange, onSave }
+  // The latest callbacks, without rebuilding the editor on every render.
+  const callbacks = useRef({ onChange, onSave, onCursorChange })
+  callbacks.current = { onChange, onSave, onCursorChange }
 
-  const createState = (filePath: string, content: string) =>
-    EditorState.create({
-      doc: content,
-      extensions: [
-        basicSetup,
-        keymap.of([
-          {
-            key: 'Mod-s',
-            preventDefault: true,
-            run: () => {
-              callbacks.current.onSave(pathRef.current)
-              return true
-            },
-          },
-        ]),
-        languageFor(filePath),
-        oneDark,
-        editorTheme,
-        EditorState.readOnly.of(readOnly),
-        EditorView.updateListener.of((update) => {
-          if (update.docChanged) callbacks.current.onChange(pathRef.current, update.state.doc.toString())
-        }),
-      ],
-    })
-
-  // Un singur EditorView pentru toate fișierele: schimbăm doar starea.
-  useEffect(() => {
-    const view = new EditorView({
-      state: createState(path, initialContent),
-      parent: hostRef.current!,
-    })
-    viewRef.current = view
-    return () => {
-      view.destroy()
-      viewRef.current = null
+  const docFor = (id: string, filePath: string, content: string): Doc => {
+    let doc = docsRef.current.get(id)
+    if (!doc) {
+      // The tab id in the URI keeps two openings of the same path apart.
+      const uri = monaco.Uri.from({ scheme: 'file', path: `/${id}/${filePath}` })
+      doc = { model: monaco.editor.createModel(content, languageFor(filePath), uri), viewState: null }
+      docsRef.current.set(id, doc)
     }
-    // Editorul se creează o singură dată; schimbările de fișier sunt tratate mai jos.
+    return doc
+  }
+
+  // One editor for every file: switching tabs swaps the model.
+  useEffect(() => {
+    const docs = docsRef.current
+    const editor = monaco.editor.create(hostRef.current!, {
+      model: docFor(docId, path, initialContent).model,
+      theme: 'vs-dark',
+      automaticLayout: true,
+      fontSize: 14,
+      fontFamily: "'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+      fontLigatures: true,
+      minimap: { enabled: true },
+      smoothScrolling: true,
+      cursorBlinking: 'smooth',
+      renderLineHighlight: 'all',
+      bracketPairColorization: { enabled: true },
+      guides: { bracketPairs: true, indentation: true },
+      scrollBeyondLastLine: false,
+      tabSize: 4,
+      readOnly,
+      padding: { top: 8 },
+    })
+    editorRef.current = editor
+
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
+      callbacks.current.onSave(pathRef.current)
+    })
+    editor.onDidChangeModelContent(() => {
+      callbacks.current.onChange(pathRef.current, editor.getValue())
+    })
+    editor.onDidChangeCursorPosition(({ position }) => {
+      callbacks.current.onCursorChange?.({ line: position.lineNumber, column: position.column })
+    })
+    callbacks.current.onCursorChange?.({ line: 1, column: 1 })
+
+    return () => {
+      editor.dispose()
+      editorRef.current = null
+      for (const doc of docs.values()) doc.model.dispose()
+      docs.clear()
+    }
+    // The editor is created once; file switches are handled below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
-    const view = viewRef.current
-    if (!view || docIdRef.current === docId) return
-    statesRef.current.set(docIdRef.current, view.state)
+    const editor = editorRef.current
+    if (!editor || docIdRef.current === docId) return
+    const previous = docsRef.current.get(docIdRef.current)
+    if (previous) previous.viewState = editor.saveViewState()
     docIdRef.current = docId
     pathRef.current = path
-    view.setState(statesRef.current.get(docId) ?? createState(path, initialContent))
-    // Focusul trece în editor doar dacă era deja în panoul editorului (ex. pe o
-    // filă) sau nicăieri: nu îl luăm din arbore sau dintr-un câmp în care scrii.
+    const next = docFor(docId, path, initialContent)
+    editor.setModel(next.model)
+    if (next.viewState) editor.restoreViewState(next.viewState)
+    const position = editor.getPosition()
+    if (position) callbacks.current.onCursorChange?.({ line: position.lineNumber, column: position.column })
+    // Focus moves into the editor only if it was already in the editor panel
+    // (e.g. on a tab) or nowhere: never away from the tree or a text field.
     const focused = document.activeElement
     const panel = hostRef.current?.closest('.file-view')
-    if (!focused || focused === document.body || panel?.contains(focused)) view.focus()
-    // `initialContent` contează doar prima dată când fila e afișată.
+    if (!focused || focused === document.body || panel?.contains(focused)) editor.focus()
+    // `initialContent` only matters the first time a tab is shown.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docId])
 
   useEffect(() => {
+    editorRef.current?.updateOptions({ readOnly })
+  }, [readOnly])
+
+  useEffect(() => {
     const open = new Set(openDocIds)
-    for (const key of [...statesRef.current.keys()]) {
-      if (!open.has(key)) statesRef.current.delete(key)
+    for (const [key, doc] of [...docsRef.current]) {
+      if (!open.has(key) && key !== docIdRef.current) {
+        doc.model.dispose()
+        docsRef.current.delete(key)
+      }
     }
   }, [openDocIds])
 

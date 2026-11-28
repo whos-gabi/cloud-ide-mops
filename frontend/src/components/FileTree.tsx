@@ -6,6 +6,7 @@ import {
   useState,
   type Dispatch,
   type KeyboardEvent,
+  type MouseEvent,
   type SetStateAction,
 } from 'react'
 import { ApiError } from '../api/client'
@@ -19,13 +20,15 @@ import {
   type FileEntryType,
 } from '../types/file'
 import { ConfirmDialog } from './ConfirmDialog'
+import { ContextMenu, type ContextMenuItem } from './ContextMenu'
 import {
   ChevronIcon,
+  CollapseAllIcon,
   FileIcon,
   FilePlusIcon,
   FolderIcon,
   FolderPlusIcon,
-  TrashIcon,
+  RefreshIcon,
 } from './icons'
 
 interface DirectoryState {
@@ -42,6 +45,7 @@ interface Draft {
 
 interface FileTreeProps {
   projectId: string
+  projectName: string
   selected: FileEntry | null
   onSelect: Dispatch<SetStateAction<FileEntry | null>>
   // US07: fișierele cu modificări nesalvate în editor, marcate în arbore.
@@ -71,7 +75,7 @@ function indent(depth: number, extra = 0) {
   return `${0.5 + depth * 0.9 + extra}rem`
 }
 
-export function FileTree({ projectId, selected, onSelect, modifiedPaths, onDeleted }: FileTreeProps) {
+export function FileTree({ projectId, projectName, selected, onSelect, modifiedPaths, onDeleted }: FileTreeProps) {
   const [dirs, setDirs] = useState<Record<string, DirectoryState>>({
     [ROOT_PATH]: { status: 'loading', entries: [] },
   })
@@ -84,6 +88,8 @@ export function FileTree({ projectId, selected, onSelect, modifiedPaths, onDelet
   const [pendingDelete, setPendingDelete] = useState<FileEntry | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  // Right-click menu: on an item, or on the empty space (entry null = root).
+  const [menu, setMenu] = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null)
 
   const titleId = useId()
   const draftErrorId = useId()
@@ -205,8 +211,7 @@ export function FileTree({ projectId, selected, onSelect, modifiedPaths, onDelet
 
   // ---------- Creare ----------
 
-  const startCreate = (type: FileEntryType) => {
-    const parent = targetDirectory(selected)
+  const startCreate = (type: FileEntryType, parent = targetDirectory(selected)) => {
     returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setDraft({ parent, type })
     setDraftName('')
@@ -346,6 +351,44 @@ export function FileTree({ projectId, selected, onSelect, modifiedPaths, onDelet
     }
   }
 
+  const findEntry = (path: string) =>
+    dirs[parentPath(path)]?.entries.find((entry) => entry.path === path) ?? null
+
+  // Reloads every folder that is shown, keeping what is already there.
+  const refresh = () => {
+    for (const path of [ROOT_PATH, ...expanded]) fetchDirectory(path)
+  }
+
+  const collapseAll = () => {
+    if (!creating) setDraft(null)
+    setExpanded(new Set())
+  }
+
+  const openMenu = (e: MouseEvent, entry: FileEntry | null) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (entry) onSelect(entry)
+    else onSelect(null)
+    setMenu({ x: e.clientX, y: e.clientY, items: menuItems(entry) })
+  }
+
+  const menuItems = (entry: FileEntry | null): ContextMenuItem[] => {
+    const parent = entry ? (entry.type === 'directory' ? entry.path : parentPath(entry.path)) : ROOT_PATH
+    const items: ContextMenuItem[] = [
+      { label: 'New File…', onSelect: () => startCreate('file', parent) },
+      { label: 'New Folder…', onSelect: () => startCreate('directory', parent) },
+    ]
+    if (entry) {
+      items.push(
+        { separator: true },
+        { label: 'Copy Path', onSelect: () => void navigator.clipboard?.writeText(entry.path) },
+        { separator: true },
+        { label: 'Delete', shortcut: 'Del', danger: true, onSelect: () => requestDelete(entry) },
+      )
+    }
+    return items
+  }
+
   // ---------- Tastatură ----------
 
   const handleTreeKeyDown = (e: KeyboardEvent<HTMLUListElement>) => {
@@ -380,6 +423,11 @@ export function FileTree({ projectId, selected, onSelect, modifiedPaths, onDelet
       case 'Escape':
         onSelect(null)
         break
+      case 'Delete': {
+        const entry = findEntry(path)
+        if (entry) requestDelete(entry)
+        break
+      }
       case 'ArrowLeft': {
         if (isDirectory && expanded.has(path)) {
           collapseDirectory(path)
@@ -418,7 +466,6 @@ export function FileTree({ projectId, selected, onSelect, modifiedPaths, onDelet
             autoComplete="off"
             spellCheck={false}
             value={draftName}
-            placeholder={`${kind} name in ${where}`}
             aria-label={`New ${kind} name in ${where}`}
             aria-invalid={draftError ? true : undefined}
             aria-describedby={draftError ? draftErrorId : undefined}
@@ -467,6 +514,7 @@ export function FileTree({ projectId, selected, onSelect, modifiedPaths, onDelet
             aria-expanded={isDirectory ? isExpanded : undefined}
             aria-current={isSelected ? 'true' : undefined}
             onClick={() => handleItemClick(entry)}
+            onContextMenu={(e) => openMenu(e, entry)}
           >
             <span className={`tree-chevron${isExpanded ? ' is-open' : ''}`}>
               {isDirectory && <ChevronIcon />}
@@ -482,15 +530,6 @@ export function FileTree({ projectId, selected, onSelect, modifiedPaths, onDelet
                 <span className="sr-only">(unsaved)</span>
               </span>
             )}
-          </button>
-          <button
-            type="button"
-            className="tree-delete"
-            aria-label={`Delete ${entry.name}`}
-            title={`Delete ${entry.name}`}
-            onClick={() => requestDelete(entry)}
-          >
-            <TrashIcon />
           </button>
         </div>
         {isExpanded && (
@@ -544,41 +583,44 @@ export function FileTree({ projectId, selected, onSelect, modifiedPaths, onDelet
   return (
     <section className="explorer" aria-labelledby={titleId}>
       <div className="explorer-header">
-        <h2 id={titleId} className="explorer-title">
-          Explorer
+        <h2 id={titleId} className="explorer-title" title={projectName}>
+          {projectName}
         </h2>
         <div className="explorer-actions">
           <button
             type="button"
-            className="explorer-action"
-            title={`New file in ${target}`}
+            className="icon-button"
+            aria-label={`New file in ${target}`}
+            title="New File…"
             onClick={() => startCreate('file')}
             disabled={creating}
           >
             <FilePlusIcon />
-            <span>New file</span>
           </button>
           <button
             type="button"
-            className="explorer-action"
-            title={`New folder in ${target}`}
+            className="icon-button"
+            aria-label={`New folder in ${target}`}
+            title="New Folder…"
             onClick={() => startCreate('directory')}
             disabled={creating}
           >
             <FolderPlusIcon />
-            <span>New folder</span>
+          </button>
+          <button type="button" className="icon-button" aria-label="Refresh explorer" title="Refresh Explorer" onClick={refresh}>
+            <RefreshIcon />
+          </button>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Collapse folders"
+            title="Collapse Folders in Explorer"
+            onClick={collapseAll}
+          >
+            <CollapseAllIcon />
           </button>
         </div>
       </div>
-
-      <p className="explorer-target">
-        New items go in <code>{target}</code>
-        {selected && (
-          <button type="button" className="explorer-target-reset" onClick={() => onSelect(null)}>
-            Use project root
-          </button>
-        )}
-      </p>
 
       {/* Un click pe spațiul gol deselectează, ca ținta să redevină rădăcina. */}
       <div
@@ -586,11 +628,16 @@ export function FileTree({ projectId, selected, onSelect, modifiedPaths, onDelet
         onClick={(e) => {
           if (e.target === e.currentTarget || e.target === treeRef.current) onSelect(null)
         }}
+        onContextMenu={(e) => {
+          if (e.target === e.currentTarget || e.target === treeRef.current) openMenu(e, null)
+        }}
       >
         <ul ref={treeRef} aria-labelledby={titleId} className="tree" onKeyDown={handleTreeKeyDown}>
           {renderChildren(ROOT_PATH, 0)}
         </ul>
       </div>
+
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
 
       {pendingDelete && (
         <ConfirmDialog

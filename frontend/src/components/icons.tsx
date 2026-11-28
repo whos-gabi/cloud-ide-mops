@@ -90,3 +90,63 @@ export function PencilIcon({ className }: IconProps) {
     </Icon>
   )
 }
+
+export function RefreshIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M13.25 8a5.25 5.25 0 1 1-1.54-3.71M13.25 2.75v2.5h-2.5" />
+    </Icon>
+  )
+}
+
+export function CollapseAllIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M5 2.75h8.25v8.25M2.75 5h8.25v8.25H2.75zM5 9.125h3.75" />
+    </Icon>
+  )
+}
+
+export function FilesIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M9.75 1.75H5.5c-.55 0-1 .45-1 1v8.5c0 .55.45 1 1 1h6.25c.55 0 1-.45 1-1V4.75l-3-3z" />
+      <path d="M9.75 1.75v3h3M2.75 4.75v8.5c0 .55.45 1 1 1h6" />
+    </Icon>
+  )
+}
+
+export function ArrowLeftIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M13 8H3M7 4L3 8l4 4" />
+    </Icon>
+  )
+}
+
+export function UserIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <circle cx="8" cy="5.5" r="2.75" />
+      <path d="M2.75 14c.5-2.6 2.6-4.25 5.25-4.25s4.75 1.65 5.25 4.25" />
+    </Icon>
+  )
+}
+
+export function ServerIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <rect x="2.25" y="2.5" width="11.5" height="4.5" rx="1" />
+      <rect x="2.25" y="9" width="11.5" height="4.5" rx="1" />
+      <path d="M4.75 4.75h.01M4.75 11.25h.01" />
+    </Icon>
+  )
+}
+
+export function CloseIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M4 4l8 8M12 4l-8 8" />
+    </Icon>
+  )
+}

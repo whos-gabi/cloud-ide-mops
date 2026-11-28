@@ -2,11 +2,14 @@ import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from '
 import { Link, useBlocker, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { projectsApi } from '../api/projects.api'
+import { AccountMenu } from '../components/AccountMenu'
+import type { CursorPosition } from '../components/CodeEditor'
 import { ConfirmDialog } from '../components/ConfirmDialog'
-import { EnvironmentBar } from '../components/EnvironmentBar'
+import { EnvironmentNotice, EnvironmentStatusItem } from '../components/EnvironmentControl'
 import { FileTree } from '../components/FileTree'
-import { FileIcon } from '../components/icons'
+import { ArrowLeftIcon, CloseIcon, FileIcon, FilesIcon } from '../components/icons'
 import { useAuth } from '../context/AuthContext'
+import '../ide.css'
 import { useEnvironment } from '../hooks/useEnvironment'
 import { isDirty, useOpenFiles, type OpenFile } from '../hooks/useOpenFiles'
 import { parentPath, type FileEntry } from '../types/file'
@@ -28,7 +31,7 @@ export function ProjectPage() {
 }
 
 function ProjectWorkspace({ projectId }: { projectId: string }) {
-  const { logout } = useAuth()
+  const { user, logout } = useAuth()
   const [state, setState] = useState<ProjectState>({ status: 'loading' })
   const [reloadKey, setReloadKey] = useState(0)
   const [selected, setSelected] = useState<FileEntry | null>(null)
@@ -37,6 +40,8 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
   // Fila cu modificări nesalvate pe care utilizatorul vrea s-o închidă.
   const [pendingClose, setPendingClose] = useState<OpenFile | null>(null)
   const [confirmLogout, setConfirmLogout] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [cursor, setCursor] = useState<CursorPosition | null>(null)
   const unsaved = editor.dirtyPaths.size
 
   // Plecarea din pagină în aplicație („Proiectele mele”, Înapoi) cu fișiere
@@ -70,6 +75,18 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
     if (isDirty(file)) setPendingClose(file)
     else editor.closeFile(file.path)
   }
+
+  // Ctrl+B / Cmd+B shows or hides the explorer, as in VS Code.
+  useEffect(() => {
+    const toggle = (e: globalThis.KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') {
+        e.preventDefault()
+        setSidebarOpen((open) => !open)
+      }
+    }
+    window.addEventListener('keydown', toggle, true)
+    return () => window.removeEventListener('keydown', toggle, true)
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -162,65 +179,87 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
 
   const { project } = state
   const language = findLanguage(project.language)
+  const active = editor.active
+  const activeDirty = active ? isDirty(active) : false
 
   return (
-    <div className="workspace-page">
-      <header className="workspace-header">
-        <Link to="/dashboard" className="back-link">
-          <span aria-hidden="true">←</span> My projects
+    <div className="ide">
+      <header className="ide-titlebar">
+        <Link to="/dashboard" className="ide-back" title="Back to my projects">
+          <ArrowLeftIcon />
+          <span>Projects</span>
         </Link>
-        <div className="workspace-title">
-          <h1 className="workspace-name" title={project.name}>
-            {project.name}
-          </h1>
-          <span className="lang-badge" data-language={project.language}>
-            {language?.label ?? project.language}
-          </span>
-        </div>
-        <button
-          type="button"
-          className="btn-danger btn-compact"
-          onClick={handleLogout}
-          disabled={loggingOut}
-        >
-          {loggingOut ? 'Logging out…' : 'Log out'}
-        </button>
+        <h1 className="ide-title" title={project.name}>
+          <span className="ide-title-project">{project.name}</span>
+          <span className="ide-title-app"> — Cloud IDE</span>
+        </h1>
+        {user && <AccountMenu email={user.email} busy={loggingOut} onLogout={handleLogout} />}
       </header>
 
-      <EnvironmentBar
-        status={environment.status}
-        error={environment.error}
-        onRetry={environment.refresh}
-        onStart={environment.start}
-        onDelete={environment.remove}
-      />
+      <div className="ide-body">
+        <nav className="activity-bar" aria-label="Views">
+          <button
+            type="button"
+            className={`activity-item${sidebarOpen ? ' is-active' : ''}`}
+            aria-pressed={sidebarOpen}
+            title="Explorer (Ctrl+B)"
+            aria-label="Explorer"
+            onClick={() => setSidebarOpen((open) => !open)}
+          >
+            <FilesIcon />
+          </button>
+        </nav>
 
-      <div className="workspace">
-        <FileTree
-          key={treeKey}
-          projectId={project.id}
-          selected={selected}
-          onSelect={select}
-          modifiedPaths={editor.dirtyPaths}
-          onDeleted={(entry) => editor.closeDeleted(entry.path)}
-        />
-        <main className="workspace-main is-editor">
+        <aside className="ide-sidebar" hidden={!sidebarOpen}>
+          <div className="sidebar-title">Explorer</div>
+          <FileTree
+            key={treeKey}
+            projectId={project.id}
+            projectName={project.name}
+            selected={selected}
+            onSelect={select}
+            modifiedPaths={editor.dirtyPaths}
+            onDeleted={(entry) => editor.closeDeleted(entry.path)}
+          />
+        </aside>
+
+        <main className="ide-editor">
+          <EnvironmentNotice environment={environment} />
           {editor.files.length > 0 ? (
             <EditorPanel
               files={editor.files}
-              active={editor.active}
+              active={active}
               onActivate={activateTab}
               onClose={requestClose}
               onChange={editor.edit}
               onSave={(path) => void editor.save(path)}
               onRetry={editor.retry}
               onResolveConflict={editor.resolveConflict}
+              onCursorChange={setCursor}
             />
           ) : (
-            <EmptyEditor selected={selected} />
+            <EmptyEditor />
           )}
         </main>
       </div>
+
+      <footer className="ide-statusbar">
+        <EnvironmentStatusItem environment={environment} />
+        <span className="statusbar-spacer" />
+        {active?.status === 'ready' && (
+          <>
+            {cursor && (
+              <span className="statusbar-item">
+                Ln {cursor.line}, Col {cursor.column}
+              </span>
+            )}
+            <span className={`statusbar-item${activeDirty ? ' is-dirty' : ''}`} role="status">
+              {active.saving ? 'Saving…' : activeDirty ? 'Unsaved' : 'Saved'}
+            </span>
+          </>
+        )}
+        <span className="statusbar-item">{language?.label ?? project.language}</span>
+      </footer>
 
       {pendingClose && (
         <ConfirmDialog
@@ -295,22 +334,28 @@ class EditorErrorBoundary extends Component<{ children: ReactNode }, { failed: b
   }
 }
 
-function EmptyEditor({ selected }: { selected: FileEntry | null }) {
+function EmptyEditor() {
+  const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'
   return (
-    <div className="workspace-placeholder">
-      <p className="empty-title">
-        Select a file <span className="only-wide">on the left</span>
-        <span className="only-narrow">above</span> to open it in the editor.
-      </p>
-      <p>
-        {selected ? (
-          <>
-            New files and folders will be created in <code>{selected.path}/</code>.
-          </>
-        ) : (
-          'Or create one with "New file".'
-        )}
-      </p>
+    <div className="editor-welcome">
+      <FilesIcon className="editor-welcome-icon" />
+      <p className="editor-welcome-title">Open a file from the explorer to start editing.</p>
+      <dl className="editor-welcome-keys">
+        <dt>Save</dt>
+        <dd>
+          <kbd>{mod}S</kbd>
+        </dd>
+        <dt>Show/hide explorer</dt>
+        <dd>
+          <kbd>{mod}B</kbd>
+        </dd>
+        <dt>Command palette (in the editor)</dt>
+        <dd>
+          <kbd>F1</kbd>
+        </dd>
+        <dt>New file or folder</dt>
+        <dd>Right-click in the explorer</dd>
+      </dl>
     </div>
   )
 }
@@ -324,6 +369,7 @@ interface EditorPanelProps {
   onSave: (path: string) => void
   onRetry: (path: string) => void
   onResolveConflict: (path: string, keepMine: boolean) => void
+  onCursorChange: (position: CursorPosition) => void
 }
 
 // US07: filele fișierelor deschise și editorul celui activ.
@@ -336,6 +382,7 @@ function EditorPanel({
   onSave,
   onRetry,
   onResolveConflict,
+  onCursorChange,
 }: EditorPanelProps) {
   const openDocIds = files.map((file) => String(file.id))
   // Editorul rămâne montat cât timp e vreun fișier gata, ca fiecare să-și păstreze
@@ -347,7 +394,6 @@ function EditorPanel({
   const ready = files.filter((file) => file.status === 'ready')
   const shown = activeReady ?? ready.find((file) => file.id === lastReadyId) ?? ready[0] ?? null
   const directory = active ? parentPath(active.path) : ''
-  const dirty = active ? isDirty(active) : false
 
   return (
     <article className="file-view" aria-label="Editor">
@@ -356,7 +402,14 @@ function EditorPanel({
           const isActive = file.path === active?.path
           const modified = isDirty(file)
           return (
-            <div key={file.id} className={`editor-tab${isActive ? ' is-active' : ''}`}>
+            <div
+              key={file.id}
+              className={`editor-tab${isActive ? ' is-active' : ''}${modified ? ' is-dirty' : ''}`}
+              // Middle click closes a tab, as in VS Code.
+              onAuxClick={(e) => {
+                if (e.button === 1) onClose(file)
+              }}
+            >
               <button
                 type="button"
                 role="tab"
@@ -365,21 +418,19 @@ function EditorPanel({
                 title={file.path}
                 onClick={() => onActivate(file)}
               >
+                <FileIcon className="editor-tab-icon" />
                 {file.name}
-                {modified && (
-                  <span className="modified-dot" title="Unsaved changes">
-                    <span className="sr-only">(unsaved)</span>
-                  </span>
-                )}
+                {modified && <span className="sr-only">(unsaved)</span>}
               </button>
               <button
                 type="button"
                 className="editor-tab-close"
                 aria-label={`Close ${file.name}`}
-                title="Close"
+                title={modified ? 'Unsaved changes. Close' : 'Close'}
                 onClick={() => onClose(file)}
               >
-                ×
+                <span className="editor-tab-dot" aria-hidden="true" />
+                <CloseIcon className="editor-tab-x" />
               </button>
             </div>
           )
@@ -388,27 +439,23 @@ function EditorPanel({
 
       {active && (
         <>
-          <header className="file-view-header">
-            <FileIcon />
-            <h2 className="file-view-path">
-              {directory && <span className="file-view-dir">{directory}/</span>}
+          <nav className="breadcrumbs" aria-label="File path">
+            {directory &&
+              directory.split('/').map((part, i) => (
+                <span key={i} className="breadcrumb">
+                  {part}
+                  <span className="breadcrumb-sep" aria-hidden="true">
+                    ›
+                  </span>
+                </span>
+              ))}
+            <span className="breadcrumb is-current">
+              <FileIcon className="breadcrumb-icon" />
               {active.name}
-            </h2>
-            <span className={`save-state${dirty ? ' is-dirty' : ''}`} role="status">
-              {active.saving ? 'Saving…' : dirty ? 'Unsaved changes' : active.status === 'ready' ? 'Saved' : ''}
             </span>
-            <button
-              type="button"
-              className="btn-primary btn-save"
-              onClick={() => onSave(active.path)}
-              disabled={!dirty || active.saving}
-              title="Save (Ctrl+S / ⌘S)"
-            >
-              Save
-            </button>
-          </header>
+          </nav>
 
-          {active.restored && dirty && (
+          {active.restored && isDirty(active) && (
             <div className="alert ok" role="status">
               We restored unsaved changes from this tab. Save them, or close the tab to discard them.
             </div>
@@ -473,6 +520,7 @@ function EditorPanel({
                 openDocIds={openDocIds}
                 onChange={onChange}
                 onSave={onSave}
+                onCursorChange={onCursorChange}
               />
             </Suspense>
           </EditorErrorBoundary>
