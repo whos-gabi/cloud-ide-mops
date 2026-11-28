@@ -7,7 +7,7 @@ import { runInTransaction } from '../database/transaction.js'
 import { HttpError } from '../errors/http-error.js'
 import type { Project } from '../models/project.model.js'
 import { projectRepository, type NewProject } from '../repositories/project.repository.js'
-import type { CreateProjectInput } from '../validators/project.validator.js'
+import type { CreateProjectInput, RenameProjectInput } from '../validators/project.validator.js'
 import { STARTER_FILES } from './starter-files.js'
 
 const NAME_TAKEN = 'Ai deja un proiect cu acest nume.'
@@ -51,6 +51,38 @@ export class ProjectService {
       )
     }
     return project
+  }
+
+  // US06. Same rules as at creation: the unique index refuses a name the user
+  // already has (any letter case), except the project's own.
+  async rename(userId: string, projectId: string, { name }: RenameProjectInput): Promise<Project> {
+    const project = await this.getOwned(userId, projectId)
+    try {
+      await projectRepository.rename(project.id, name)
+    } catch (err) {
+      if (isUniqueViolation(err, 'UQ_projects_userId_name')) {
+        throw new HttpError(409, 'PROJECT_NAME_TAKEN', NAME_TAKEN, { name: NAME_TAKEN })
+      }
+      throw err
+    }
+    return this.getOwned(userId, projectId)
+  }
+
+  // US06. The workspace (environment and files) goes first: if that fails the
+  // project stays, so the user can try again instead of leaving it behind.
+  async delete(userId: string, projectId: string): Promise<void> {
+    const project = await this.getOwned(userId, projectId)
+    try {
+      await workspaceManager.deleteWorkspace(project.workspaceId)
+    } catch (err) {
+      console.error(`project ${project.id}: workspace ${project.workspaceId} could not be deleted:`, err)
+      throw new HttpError(
+        503,
+        'WORKSPACE_UNAVAILABLE',
+        'Nu am putut șterge mediul de lucru al proiectului. Încearcă din nou.',
+      )
+    }
+    await projectRepository.delete(project.id)
   }
 
   // Saves the row, if the name is free and the user is under the limit. The

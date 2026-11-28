@@ -23,6 +23,16 @@ export class ProjectRepository {
     return dataSource.getRepository(Project).findOneBy({ id, userId })
   }
 
+  // Throws the unique violation if the user has another project with this name.
+  async rename(id: string, name: string): Promise<void> {
+    await dataSource
+      .createQueryBuilder()
+      .update(Project)
+      .set({ name, updatedAt: () => 'now()' })
+      .where('id = :id', { id })
+      .execute()
+  }
+
   // Marks the project as changed now (e.g. a file was added).
   async touch(id: string): Promise<void> {
     await dataSource
