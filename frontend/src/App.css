@@ -517,12 +517,17 @@ body {
   transition: color 0.15s ease, background-color 0.15s ease;
 }
 
-.icon-action:hover {
+.icon-action:hover:not(:disabled) {
   color: var(--text-primary);
   background: var(--bg-subtle);
 }
 
-.icon-action.is-danger:hover {
+.icon-action:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.icon-action.is-danger:hover:not(:disabled) {
   color: #f87171;
   background: rgba(239, 68, 68, 0.12);
 }
