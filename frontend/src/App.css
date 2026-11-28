@@ -1164,6 +1164,16 @@ body:has(.workspace-page) {
   outline-offset: -2px;
 }
 
+.conflict-alert p {
+  margin-bottom: 0.6rem;
+}
+
+.conflict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 /* Bulina pentru modificări nesalvate: în file și în arborele de fișiere. */
 .modified-dot {
   flex-shrink: 0;
