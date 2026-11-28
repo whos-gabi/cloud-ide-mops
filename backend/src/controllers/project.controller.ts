@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express'
 import { projectService } from '../services/project.service.js'
-import { createProjectSchema } from '../validators/project.validator.js'
+import { createProjectSchema, renameProjectSchema } from '../validators/project.validator.js'
 import { validate } from '../validators/validate.js'
 import { toProjectView } from '../views/project.view.js'
 
@@ -21,4 +21,17 @@ export async function createProject(req: Request, res: Response): Promise<void> 
 export async function getProject(req: Request, res: Response): Promise<void> {
   const project = await projectService.getOwned(req.user!.id, String(req.params.projectId))
   res.json({ project: toProjectView(project) })
+}
+
+// PATCH /api/projects/:projectId
+export async function renameProject(req: Request, res: Response): Promise<void> {
+  const input = validate(renameProjectSchema, req.body)
+  const project = await projectService.rename(req.user!.id, String(req.params.projectId), input)
+  res.json({ project: toProjectView(project) })
+}
+
+// DELETE /api/projects/:projectId. The project, its files and its environment.
+export async function deleteProject(req: Request, res: Response): Promise<void> {
+  await projectService.delete(req.user!.id, String(req.params.projectId))
+  res.status(204).end()
 }

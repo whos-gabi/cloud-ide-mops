@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/whos-gabi/cloud-ide-mops/workspace-manager/internal/clientkube"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 )
 
@@ -75,14 +76,84 @@ func (s *WorkspaceService) CreateWorkspace(ctx context.Context, req CreateWorksp
 	return nil
 }
 
+// StartWorkspace scales the Deployment to one pod. If the environment was
+// deleted (US16: Deployment and Service gone, PVC kept), it is created again
+// on the same PVC, so the files are back. Without a PVC it's a not-found error.
 func (s *WorkspaceService) StartWorkspace(
 	ctx context.Context,
 	workspaceID string,
 ) error {
-	if err := s.k8s.ScaleDeployment(ctx, s.namespace, workspaceID, 1); err != nil {
+	pvc, err := s.livePVC(ctx, workspaceID)
+	if err != nil {
+		return fmt.Errorf("error starting workspace: %w", err)
+	}
+	req := CreateWorkspaceRequest{WorkspaceID: workspaceID, UserID: pvc.Labels["user-id"]}
+
+	err = s.k8s.ScaleDeployment(ctx, s.namespace, workspaceID, 1)
+	if apierrors.IsNotFound(err) {
+		// Two starts at once: the second finds the first one's Deployment.
+		_, err = s.k8s.CreateDeployment(ctx, s.namespace, BuildDeployment(req))
+		if apierrors.IsAlreadyExists(err) {
+			err = nil
+		}
+	}
+	if err != nil {
 		return fmt.Errorf("error starting workspace: %w", err)
 	}
 
+	// On every start, not only after a delete: a start that overlapped an
+	// environment delete can leave the Deployment without its Service.
+	_, err = s.k8s.CreateService(ctx, s.namespace, BuildService(req))
+	if err != nil && !apierrors.IsAlreadyExists(err) {
+		return fmt.Errorf("error starting workspace: create service: %w", err)
+	}
+
+	// The workspace may have been deleted while this start ran. DeleteWorkspace
+	// deletes the PVC first, so if what we created could have been missed by
+	// its later steps, the PVC is gone or terminating by now: remove it again.
+	if _, err := s.livePVC(ctx, workspaceID); err != nil {
+		if apierrors.IsNotFound(err) {
+			_ = s.k8s.DeleteDeployment(ctx, s.namespace, workspaceID)
+			_ = s.k8s.DeleteService(ctx, s.namespace, workspaceID)
+		}
+		return fmt.Errorf("error starting workspace: %w", err)
+	}
+
+	return nil
+}
+
+// livePVC returns the workspace's PVC. One that Kubernetes is already deleting
+// (the project is being deleted) counts as not found, so nothing is built on it.
+func (s *WorkspaceService) livePVC(ctx context.Context, workspaceID string) (*corev1.PersistentVolumeClaim, error) {
+	pvc, err := s.k8s.GetPVC(ctx, s.namespace, pvcName(workspaceID))
+	if err != nil {
+		return nil, err
+	}
+	if pvc.DeletionTimestamp != nil {
+		return nil, apierrors.NewNotFound(corev1.Resource("persistentvolumeclaims"), pvc.Name)
+	}
+	return pvc, nil
+}
+
+// DeleteEnvironment (US16) removes the Deployment and the Service, which frees
+// the CPU and memory, but keeps the PVC with the files. StartWorkspace makes a
+// new environment. Parts already gone are skipped; a workspace without a PVC
+// is a not-found error.
+func (s *WorkspaceService) DeleteEnvironment(
+	ctx context.Context,
+	workspaceID string,
+) error {
+	if _, err := s.livePVC(ctx, workspaceID); err != nil {
+		return fmt.Errorf("error deleting environment: %w", err)
+	}
+	err := s.k8s.DeleteDeployment(ctx, s.namespace, workspaceID)
+	if err != nil && !apierrors.IsNotFound(err) {
+		return fmt.Errorf("error deleting deployment: %w", err)
+	}
+	err = s.k8s.DeleteService(ctx, s.namespace, workspaceID)
+	if err != nil && !apierrors.IsNotFound(err) {
+		return fmt.Errorf("error deleting service: %w", err)
+	}
 	return nil
 }
 
@@ -97,25 +168,27 @@ func (s *WorkspaceService) StopWorkspace(
 	return nil
 }
 
-// DeleteWorkspace removes the Deployment, the Service and the PVC (with the
-// files). Parts that are already gone are skipped, so it also cleans up after
+// DeleteWorkspace removes the PVC (with the files), the Deployment and the
+// Service. Parts that are already gone are skipped, so it also cleans up after
 // a half-finished create.
 func (s *WorkspaceService) DeleteWorkspace(
 	ctx context.Context,
 	workspaceID string,
 ) error {
-	// The Deployment goes first, so no pod keeps using the volume.
-	err := s.k8s.DeleteDeployment(ctx, s.namespace, workspaceID)
+	// The PVC goes first: Kubernetes keeps it (Terminating) until its pods are
+	// gone, and a start that overlaps this delete sees the deletion and backs off
+	// instead of building a new environment on it (see StartWorkspace).
+	err := s.k8s.DeletePVC(ctx, s.namespace, pvcName(workspaceID))
+	if err != nil && !apierrors.IsNotFound(err) {
+		return fmt.Errorf("Error deleting PVC: %w", err)
+	}
+	err = s.k8s.DeleteDeployment(ctx, s.namespace, workspaceID)
 	if err != nil && !apierrors.IsNotFound(err) {
 		return fmt.Errorf("Error deleting deployment: %w", err)
 	}
 	err = s.k8s.DeleteService(ctx, s.namespace, workspaceID)
 	if err != nil && !apierrors.IsNotFound(err) {
 		return fmt.Errorf("Error deleting service: %w", err)
-	}
-	err = s.k8s.DeletePVC(ctx, s.namespace, pvcName(workspaceID))
-	if err != nil && !apierrors.IsNotFound(err) {
-		return fmt.Errorf("Error deleting PVC: %w", err)
 	}
 
 	return nil
@@ -126,6 +199,12 @@ func (s *WorkspaceService) GetWorkspaceStatus(
 	workspaceID string,
 ) (string, error) {
 	deployment, err := s.k8s.GetDeployment(ctx, s.namespace, workspaceID)
+	if apierrors.IsNotFound(err) {
+		// US16: the files are still there, the environment isn't.
+		if _, pvcErr := s.livePVC(ctx, workspaceID); pvcErr == nil {
+			return "deleted", nil
+		}
+	}
 	if err != nil {
 		return "", fmt.Errorf("error getting workspace status: %w", err)
 	}
@@ -328,10 +407,15 @@ func (s *WorkspaceService) fileAgentRequest(
 			return nil, fmt.Errorf("%s: %w", op, err)
 		}
 		// A workspace that doesn't exist (any more) is a 404, not "starting".
+		// One whose environment was deleted (US16) still has its PVC: like a
+		// stopped one, it's unavailable until it starts again.
 		if s.k8s != nil {
 			_, getErr := s.k8s.GetDeployment(ctx, s.namespace, workspaceID)
 			if apierrors.IsNotFound(getErr) {
-				return nil, fmt.Errorf("%s: %w", op, getErr)
+				_, pvcErr := s.livePVC(ctx, workspaceID)
+				if apierrors.IsNotFound(pvcErr) {
+					return nil, fmt.Errorf("%s: %w", op, getErr)
+				}
 			}
 		}
 		return nil, fmt.Errorf("%s: %w: %w", op, ErrUnavailable, err)

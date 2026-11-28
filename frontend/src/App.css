@@ -486,6 +486,125 @@ body {
   animation: project-in 0.35s ease-out;
 }
 
+/* US06: rândul proiectului și butoanele de lângă el (redenumire, ștergere). */
+.project-item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.project-item .project-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.project-actions {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.icon-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.icon-action:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: var(--bg-subtle);
+}
+
+.icon-action:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.icon-action.is-danger:hover:not(:disabled) {
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.12);
+}
+
+.icon-action:focus-visible {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3);
+}
+
+.rename-form {
+  background: var(--bg-input);
+  border: 1px solid var(--border-focus);
+  border-radius: 8px;
+  padding: 0.55rem;
+}
+
+.rename-row {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.rename-row input {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-primary);
+  padding: 0.45rem 0.6rem;
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.rename-row input:focus {
+  outline: none;
+  border-color: var(--border-focus);
+}
+
+.rename-row .btn-primary.rename-save {
+  width: auto;
+  margin-top: 0;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.825rem;
+}
+
+.rename-row .btn-secondary {
+  padding: 0.45rem 0.75rem;
+  font-size: 0.825rem;
+}
+
+.rename-form .field-error {
+  margin-top: 0.4rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 480px) {
+  .rename-row {
+    flex-wrap: wrap;
+  }
+
+  .rename-row input {
+    flex-basis: 100%;
+  }
+}
+
 @keyframes project-in {
   from {
     opacity: 0;
@@ -941,6 +1060,226 @@ body:has(.workspace-page) {
 
 .file-view-dir {
   color: var(--text-muted);
+}
+
+/* ---------- Proiect: mediul de lucru (US16) ---------- */
+
+.env-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.45rem 1rem;
+  background: var(--bg-input);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.env-bar.is-deleted {
+  background: rgba(251, 191, 36, 0.08);
+}
+
+.env-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+}
+
+.env-status strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.env-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.env-dot[data-status='running'] {
+  background: #22c55e;
+}
+
+.env-dot[data-status='starting'] {
+  background: #60a5fa;
+  animation: env-pulse 1s ease-in-out infinite alternate;
+}
+
+.env-dot[data-status='deleted'] {
+  background: #fbbf24;
+}
+
+@keyframes env-pulse {
+  to {
+    opacity: 0.35;
+  }
+}
+
+.env-note {
+  min-width: 0;
+}
+
+.env-note.is-error {
+  color: #fca5a5;
+}
+
+.env-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 0.4rem;
+}
+
+.btn-primary.btn-env {
+  width: auto;
+  margin-top: 0;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+/* ---------- Proiect: editorul de cod (US07) ---------- */
+
+.workspace-main.is-editor {
+  padding: 0.75rem 1rem 1rem;
+}
+
+.file-view .file-view-header {
+  flex-wrap: wrap;
+}
+
+.file-view .file-view-path {
+  flex: 1;
+}
+
+.save-state {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.save-state.is-dirty {
+  color: #fbbf24;
+}
+
+.btn-primary.btn-save {
+  width: auto;
+  margin-top: 0;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.8rem;
+}
+
+.editor-tabs {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  margin-bottom: -0.5rem;
+  scrollbar-width: thin;
+}
+
+.editor-tab {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-bottom-color: transparent;
+  border-radius: 8px 8px 0 0;
+  color: var(--text-secondary);
+}
+
+.editor-tab.is-active {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border-color: var(--border-focus);
+  border-bottom-color: transparent;
+}
+
+.editor-tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 220px;
+  padding: 0.4rem 0.3rem 0.4rem 0.75rem;
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.editor-tab-close {
+  width: 22px;
+  height: 22px;
+  margin-right: 0.3rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  color: var(--text-muted);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.editor-tab-close:hover {
+  color: var(--text-primary);
+  background: var(--bg-subtle);
+}
+
+.editor-tab-label:focus-visible,
+.editor-tab-close:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: -2px;
+}
+
+.conflict-alert p {
+  margin-bottom: 0.6rem;
+}
+
+.conflict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Bulina pentru modificări nesalvate: în file și în arborele de fișiere. */
+.modified-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fbbf24;
+}
+
+.tree-label .modified-dot {
+  margin-left: auto;
+  margin-right: 0.2rem;
+}
+
+.editor-frame {
+  flex: 1;
+  min-height: 240px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.editor-frame[hidden] {
+  display: none;
+}
+
+.code-editor {
+  height: 100%;
 }
 
 /* Exploratorul e în stânga pe ecrane late și deasupra pe cele înguste. */
@@ -1545,4 +1884,15 @@ body:has(.workspace-page) {
 .btn-logout-sm:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+/* Pagina proiectului (editorul) ocupă tot ecranul: are propriul antet, cu
+   „Proiectele mele” și „Deconectare”, deci bara de sus nu mai e necesară. */
+.protected-shell:has(.workspace-page) {
+  max-width: none;
+  display: block;
+}
+
+.protected-shell:has(.workspace-page) > .topbar {
+  display: none;
 }

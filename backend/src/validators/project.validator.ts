@@ -20,4 +20,8 @@ export const createProjectSchema = z.object({
   language: z.enum(LANGUAGES, { error: 'Alege limbajul: Python, JavaScript, Java sau C++.' }),
 })
 
+// US06: a new name follows the same rules as at creation.
+export const renameProjectSchema = createProjectSchema.pick({ name: true })
+
 export type CreateProjectInput = z.output<typeof createProjectSchema>
+export type RenameProjectInput = z.output<typeof renameProjectSchema>

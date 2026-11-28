@@ -48,5 +48,14 @@ export function useProjects() {
     setRecentId(project.id)
   }, [])
 
-  return { projects, status, error, recentId, reload, addProject }
+  // După redenumire: proiectul urcă primul, ca pe server (ultima modificare).
+  const updateProject = useCallback((project: Project) => {
+    setProjects((prev) => [project, ...prev.filter((p) => p.id !== project.id)])
+  }, [])
+
+  const removeProject = useCallback((projectId: string) => {
+    setProjects((prev) => prev.filter((p) => p.id !== projectId))
+  }, [])
+
+  return { projects, status, error, recentId, reload, addProject, updateProject, removeProject }
 }

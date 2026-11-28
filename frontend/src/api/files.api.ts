@@ -20,6 +20,18 @@ export const filesApi = {
       body: JSON.stringify(input),
     }),
 
+  // US07: conținutul unui fișier text, pentru editor.
+  read: (projectId: string, path: string) =>
+    apiRequest<{ path: string; content: string }>(`${filesEndpoint(projectId)}/content?${new URLSearchParams({ path })}`),
+
+  // Înlocuiește tot conținutul fișierului. Trimis ca text, nu ca JSON.
+  save: (projectId: string, path: string, content: string) =>
+    apiRequest<void>(`${filesEndpoint(projectId)}/content?${new URLSearchParams({ path })}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      body: content,
+    }),
+
   // Un director se șterge împreună cu tot ce conține.
   remove: (projectId: string, path: string, type: FileEntryType) =>
     apiRequest<void>(filesEndpoint(projectId, { path, type }), { method: 'DELETE' }),

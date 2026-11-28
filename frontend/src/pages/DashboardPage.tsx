@@ -13,7 +13,8 @@ function goToCreateForm() {
 
 export function DashboardPage() {
   const { user } = useAuth()
-  const { projects, status, error, recentId, reload, addProject } = useProjects()
+  const { projects, status, error, recentId, reload, addProject, updateProject, removeProject } =
+    useProjects()
 
   if (!user) return null
 
@@ -56,6 +57,8 @@ export function DashboardPage() {
         recentId={recentId}
         onRetry={reload}
         onCreateClick={goToCreateForm}
+        onRenamed={updateProject}
+        onDeleted={removeProject}
       />
 
       <CreateProjectForm onCreated={addProject} />

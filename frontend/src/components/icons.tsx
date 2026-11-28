@@ -82,3 +82,11 @@ export function TrashIcon({ className }: IconProps) {
     </Icon>
   )
 }
+
+export function PencilIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M10.75 2.75l2.5 2.5-7.5 7.5-3.25.75.75-3.25 7.5-7.5zM9.5 4l2.5 2.5" />
+    </Icon>
+  )
+}
