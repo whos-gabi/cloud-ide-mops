@@ -1,0 +1,859 @@
+/* ---------- Project page: a VS Code-like IDE (Dark+ colours) ---------- */
+
+.ide {
+  --ide-titlebar: #3c3c3c;
+  --ide-activity: #333333;
+  --ide-sidebar: #252526;
+  --ide-editor: #1e1e1e;
+  --ide-tabs: #252526;
+  --ide-tab: #2d2d2d;
+  --ide-border: #2b2b2b;
+  --ide-text: #cccccc;
+  --ide-text-muted: #9d9d9d;
+  --ide-hover: #2a2d2e;
+  --ide-selected: #37373d;
+  --ide-focus: #007fd4;
+  --ide-focus-bg: #04395e;
+  --ide-accent: #007acc;
+  --ide-statusbar: #007acc;
+  --ide-dirty: #e2c08d;
+  --ide-danger: #f48771;
+
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: 35px minmax(0, 1fr) 22px;
+  background: var(--ide-editor);
+  color: var(--ide-text);
+  font-size: 13px;
+  overflow: hidden;
+}
+
+/* The IDE fills the screen instead of being centred like the forms. */
+body:has(.ide) {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+}
+
+.ide button {
+  font: inherit;
+  color: inherit;
+}
+
+.ide :focus-visible {
+  outline: 1px solid var(--ide-focus);
+  outline-offset: -1px;
+}
+
+/* ----- Title bar ----- */
+
+.ide-titlebar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.5rem;
+  background: var(--ide-titlebar);
+  border-bottom: 1px solid var(--ide-border);
+  min-width: 0;
+}
+
+.ide-back {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  color: var(--ide-text);
+  text-decoration: none;
+}
+
+.ide-back:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.ide-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ide-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 50vw;
+}
+
+.ide-title-project {
+  font-weight: 600;
+}
+
+.ide-title-app {
+  color: var(--ide-text-muted);
+}
+
+.account-button {
+  justify-self: end;
+  display: inline-flex;
+  padding: 3px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.account-button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.account-avatar {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ide-accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* ----- Body: activity bar, sidebar, editor ----- */
+
+.ide-body {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+}
+
+.activity-bar {
+  flex: none;
+  width: 48px;
+  display: flex;
+  flex-direction: column;
+  background: var(--ide-activity);
+}
+
+.activity-item {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-left: 2px solid transparent;
+  background: none;
+  color: var(--ide-text-muted) !important;
+  cursor: pointer;
+}
+
+.activity-item .icon {
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.2;
+}
+
+.activity-item:hover,
+.activity-item.is-active {
+  color: #fff !important;
+}
+
+.activity-item.is-active {
+  border-left-color: #fff;
+}
+
+.ide-sidebar {
+  flex: none;
+  width: 260px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--ide-sidebar);
+  border-right: 1px solid var(--ide-border);
+}
+
+.ide-sidebar[hidden] {
+  display: none;
+}
+
+.sidebar-title {
+  height: 35px;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ide-text-muted);
+}
+
+.ide-editor {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ide-editor);
+}
+
+/* ----- Explorer ----- */
+
+.explorer {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.explorer-header {
+  height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0.5rem 0 1.25rem;
+}
+
+.explorer-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.explorer-actions {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+
+.ide-sidebar:hover .explorer-actions,
+.explorer-actions:focus-within {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .explorer-actions {
+    opacity: 1;
+  }
+}
+
+.icon-button {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--ide-text) !important;
+  cursor: pointer;
+}
+
+.icon-button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.explorer-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 1rem;
+}
+
+.tree,
+.tree-group {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tree:focus {
+  outline: none;
+}
+
+.tree-row {
+  display: flex;
+  align-items: center;
+}
+
+.tree-label {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 0.75rem;
+  border: 1px solid transparent;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+}
+
+.tree-row:hover .tree-label {
+  background: var(--ide-hover);
+}
+
+.tree-row.is-selected .tree-label {
+  background: var(--ide-selected);
+}
+
+.tree-label:focus-visible {
+  outline: none;
+  border-color: var(--ide-focus);
+  background: var(--ide-focus-bg) !important;
+}
+
+.tree-chevron {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  color: var(--ide-text);
+  transition: transform 0.1s;
+}
+
+.tree-chevron.is-open {
+  transform: rotate(90deg);
+}
+
+.tree-icon {
+  flex: none;
+  color: #c5c5c5;
+}
+
+.tree-icon.is-folder {
+  color: #dcb67a;
+}
+
+.tree-name {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tree-row.is-new .tree-name {
+  animation: tree-new 1.2s ease-out;
+}
+
+@keyframes tree-new {
+  from {
+    color: #89d185;
+  }
+}
+
+.modified-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--ide-dirty);
+}
+
+.tree-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 22px;
+  padding: 0.25rem 0.75rem;
+  color: var(--ide-text-muted);
+}
+
+.tree-status.is-root {
+  padding-left: 1.25rem;
+}
+
+.tree-status.is-error {
+  color: var(--ide-danger);
+  flex-wrap: wrap;
+}
+
+.tree-draft-row {
+  height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 0.5rem;
+}
+
+.tree-input {
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid var(--ide-focus);
+  border-radius: 0;
+  background: #3c3c3c;
+  color: var(--ide-text);
+  font: inherit;
+  outline: none;
+}
+
+.tree-input[aria-invalid='true'] {
+  border-color: #be1100;
+}
+
+.tree-draft-error {
+  margin: 0;
+  padding: 2px 0.5rem 4px;
+  background: #5a1d1d;
+  border: 1px solid #be1100;
+  color: var(--ide-text) !important;
+  font-size: 12px;
+}
+
+.tree-spinner {
+  width: 12px;
+  height: 12px;
+}
+
+/* ----- Editor: tabs, breadcrumbs ----- */
+
+.file-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.editor-tabs {
+  flex: none;
+  display: flex;
+  height: 35px;
+  background: var(--ide-tabs);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.editor-tab {
+  flex: none;
+  display: flex;
+  align-items: center;
+  max-width: 220px;
+  padding-right: 4px;
+  background: var(--ide-tab);
+  border-right: 1px solid var(--ide-border);
+  border-top: 1px solid transparent;
+  color: var(--ide-text-muted);
+}
+
+.editor-tab.is-active {
+  background: var(--ide-editor);
+  border-top-color: var(--ide-accent);
+  color: #fff;
+}
+
+.editor-tab-label {
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 10px;
+  border: none;
+  background: none;
+  color: inherit !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.editor-tab.is-dirty .editor-tab-label {
+  font-style: italic;
+}
+
+.editor-tab-icon {
+  flex: none;
+  color: #519aba;
+}
+
+.editor-tab-close {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}
+
+.editor-tab-close:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* The close button shows on the active or hovered tab; a modified tab shows
+   a dot instead, which turns into × on hover (as in VS Code). */
+.editor-tab-x {
+  width: 14px;
+  height: 14px;
+  visibility: hidden;
+}
+
+.editor-tab.is-active .editor-tab-x,
+.editor-tab:hover .editor-tab-x,
+.editor-tab-close:focus-visible .editor-tab-x {
+  visibility: visible;
+}
+
+.editor-tab-dot {
+  display: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.editor-tab.is-dirty .editor-tab-close .editor-tab-dot {
+  display: block;
+}
+
+.editor-tab.is-dirty .editor-tab-x {
+  display: none;
+}
+
+.editor-tab.is-dirty .editor-tab-close:hover .editor-tab-dot,
+.editor-tab.is-dirty .editor-tab-close:focus-visible .editor-tab-dot {
+  display: none;
+}
+
+.editor-tab.is-dirty .editor-tab-close:hover .editor-tab-x,
+.editor-tab.is-dirty .editor-tab-close:focus-visible .editor-tab-x {
+  display: block;
+  visibility: visible;
+}
+
+.breadcrumbs {
+  flex: none;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  color: var(--ide-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.breadcrumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.breadcrumb.is-current {
+  color: var(--ide-text);
+}
+
+.breadcrumb-sep {
+  margin: 0 4px;
+}
+
+.breadcrumb-icon {
+  width: 14px;
+  height: 14px;
+  color: #519aba;
+}
+
+.editor-frame {
+  flex: 1;
+  min-height: 0;
+}
+
+.editor-frame[hidden] {
+  display: none;
+}
+
+.code-editor {
+  height: 100%;
+}
+
+.ide-editor .alert {
+  margin: 6px 12px;
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.conflict-alert p {
+  margin-bottom: 0.5rem;
+}
+
+.conflict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.workspace-placeholder {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  color: var(--ide-text-muted);
+}
+
+/* ----- Welcome (no file open) ----- */
+
+.editor-welcome {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  padding: 2rem;
+  color: var(--ide-text-muted);
+  text-align: center;
+}
+
+.editor-welcome-icon {
+  width: 96px;
+  height: 96px;
+  stroke-width: 0.6;
+  opacity: 0.25;
+}
+
+.editor-welcome-title {
+  font-size: 14px;
+}
+
+.editor-welcome-keys {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.5rem 1.25rem;
+  margin: 0;
+  text-align: left;
+}
+
+.editor-welcome-keys dt {
+  text-align: right;
+}
+
+.editor-welcome-keys dd {
+  margin: 0;
+}
+
+.editor-welcome-keys kbd {
+  padding: 1px 6px;
+  border: 1px solid #555;
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  background: #333;
+  color: var(--ide-text);
+  font-family: inherit;
+  font-size: 12px;
+}
+
+/* ----- Environment notice ----- */
+
+.env-notice {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding: 6px 12px;
+  background: #063b49;
+  border-bottom: 1px solid #0e5b70;
+}
+
+.env-notice > span:first-child {
+  flex: 1;
+}
+
+.env-notice-error {
+  color: var(--ide-danger);
+}
+
+/* ----- Status bar ----- */
+
+.ide-statusbar {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  padding: 0 4px;
+  background: var(--ide-statusbar);
+  color: #fff;
+  font-size: 12px;
+  overflow: hidden;
+}
+
+.statusbar-spacer {
+  flex: 1;
+}
+
+.statusbar-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border: none;
+  background: none;
+  color: #fff !important;
+  white-space: nowrap;
+}
+
+button.statusbar-item {
+  cursor: pointer;
+}
+
+button.statusbar-item:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.statusbar-item .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.statusbar-item.is-error {
+  background: #c72e0f;
+}
+
+.env-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #cccccc;
+}
+
+.env-item[data-status='running'] .env-dot {
+  background: #89d185;
+}
+
+.env-item[data-status='starting'] .env-dot {
+  background: #e2c08d;
+  animation: env-pulse 1s ease-in-out infinite alternate;
+}
+
+.env-item[data-status='stopped'] .env-dot,
+.env-item[data-status='deleted'] .env-dot {
+  background: #f48771;
+}
+
+@keyframes env-pulse {
+  to {
+    opacity: 0.3;
+  }
+}
+
+/* ----- Menus (right click, status bar, account) ----- */
+
+.context-menu {
+  position: fixed;
+  z-index: 1000;
+  min-width: 200px;
+  padding: 4px;
+  background: #252526;
+  border: 1px solid #454545;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  color: var(--ide-text, #cccccc);
+  font-size: 13px;
+}
+
+.context-menu-item {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.context-menu-item:hover:not(:disabled),
+.context-menu-item:focus-visible {
+  background: #04395e;
+  color: #fff;
+  outline: none;
+}
+
+.context-menu-item.is-danger:not(:disabled) {
+  color: #f48771;
+}
+
+.context-menu-item.is-danger:hover:not(:disabled),
+.context-menu-item.is-danger:focus-visible {
+  background: #5a1d1d;
+}
+
+.context-menu-item:disabled {
+  color: #8b8b8b;
+  cursor: default;
+}
+
+.context-menu-shortcut {
+  color: #8b8b8b;
+}
+
+.context-menu-separator {
+  height: 1px;
+  margin: 4px 0;
+  background: #454545;
+}
+
+/* ----- Narrow screens: explorer above the editor ----- */
+
+@media (max-width: 719.98px) {
+  .ide-body {
+    flex-direction: column;
+  }
+
+  .activity-bar {
+    display: none;
+  }
+
+  .ide-sidebar {
+    width: auto;
+    max-height: 40vh;
+    border-right: none;
+    border-bottom: 1px solid var(--ide-border);
+  }
+
+  .ide-title-app {
+    display: none;
+  }
+
+  .ide-statusbar .statusbar-item:not(.env-item, [role='status']) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .env-item[data-status='starting'] .env-dot,
+  .tree-row.is-new .tree-name {
+    animation: none;
+  }
+}
+
+.env-notice .btn-primary {
+  width: auto;
+  padding: 4px 12px;
+  font-size: 13px;
+}
