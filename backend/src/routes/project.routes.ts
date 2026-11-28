@@ -1,5 +1,11 @@
-import { Router } from 'express'
-import { createEntry, deleteEntry, listFiles } from '../controllers/file.controller.js'
+import express, { Router } from 'express'
+import {
+  createEntry,
+  deleteEntry,
+  listFiles,
+  readFileContent,
+  saveFileContent,
+} from '../controllers/file.controller.js'
 import {
   createProject,
   deleteProject,
@@ -8,6 +14,7 @@ import {
   renameProject,
 } from '../controllers/project.controller.js'
 import { requireAuth } from '../middleware/require-auth.js'
+import { MAX_EDITOR_FILE_BYTES } from '../services/file.service.js'
 
 export const projectRouter = Router()
 
@@ -20,3 +27,10 @@ projectRouter.delete('/:projectId', deleteProject)
 projectRouter.get('/:projectId/files', listFiles)
 projectRouter.post('/:projectId/files', createEntry)
 projectRouter.delete('/:projectId/files', deleteEntry)
+projectRouter.get('/:projectId/files/content', readFileContent)
+// Only text/plain bodies: anything else leaves req.body unset and gets a 415.
+projectRouter.put(
+  '/:projectId/files/content',
+  express.text({ type: 'text/plain', limit: MAX_EDITOR_FILE_BYTES }),
+  saveFileContent,
+)

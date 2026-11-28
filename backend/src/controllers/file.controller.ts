@@ -1,7 +1,13 @@
 import type { Request, Response } from 'express'
 import { fileService } from '../services/file.service.js'
 import { projectService } from '../services/project.service.js'
-import { createEntrySchema, deleteEntryQuerySchema, listFilesQuerySchema } from '../validators/file.validator.js'
+import { HttpError } from '../errors/http-error.js'
+import {
+  createEntrySchema,
+  deleteEntryQuerySchema,
+  fileContentQuerySchema,
+  listFilesQuerySchema,
+} from '../validators/file.validator.js'
 import { validate } from '../validators/validate.js'
 
 // Every route here is under /api/projects/:projectId, behind requireAuth.
@@ -26,5 +32,24 @@ export async function deleteEntry(req: Request, res: Response): Promise<void> {
   const project = await ownedProject(req)
   const input = validate(deleteEntryQuerySchema, req.query)
   await fileService.delete(project, input)
+  res.status(204).end()
+}
+
+// GET /api/projects/:projectId/files/content?path=. US07: the editor opens a file.
+export async function readFileContent(req: Request, res: Response): Promise<void> {
+  const project = await ownedProject(req)
+  const { path } = validate(fileContentQuerySchema, req.query)
+  res.json({ path, content: await fileService.read(project, path) })
+}
+
+// PUT /api/projects/:projectId/files/content?path=, with the new content as
+// the text/plain body (so the JSON body limit doesn't apply).
+export async function saveFileContent(req: Request, res: Response): Promise<void> {
+  const project = await ownedProject(req)
+  const { path } = validate(fileContentQuerySchema, req.query)
+  if (typeof req.body !== 'string') {
+    throw new HttpError(415, 'TEXT_BODY_REQUIRED', 'Conținutul fișierului trebuie trimis ca text.')
+  }
+  await fileService.save(project, path, req.body)
   res.status(204).end()
 }
