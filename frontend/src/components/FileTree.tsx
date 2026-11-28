@@ -44,6 +44,10 @@ interface FileTreeProps {
   projectId: string
   selected: FileEntry | null
   onSelect: Dispatch<SetStateAction<FileEntry | null>>
+  // US07: fișierele cu modificări nesalvate în editor, marcate în arbore.
+  modifiedPaths?: ReadonlySet<string>
+  // După ștergere, ca editorul să închidă fișierele care nu mai există.
+  onDeleted?: (entry: FileEntry) => void
 }
 
 const NETWORK_ERROR = 'Nu s-a putut contacta serverul.'
@@ -67,7 +71,7 @@ function indent(depth: number, extra = 0) {
   return `${0.5 + depth * 0.9 + extra}rem`
 }
 
-export function FileTree({ projectId, selected, onSelect }: FileTreeProps) {
+export function FileTree({ projectId, selected, onSelect, modifiedPaths, onDeleted }: FileTreeProps) {
   const [dirs, setDirs] = useState<Record<string, DirectoryState>>({
     [ROOT_PATH]: { status: 'loading', entries: [] },
   })
@@ -319,6 +323,7 @@ export function FileTree({ projectId, selected, onSelect }: FileTreeProps) {
     setExpanded((prev) => new Set([...prev].filter((path) => !isGone(path))))
     setDraft((current) => (current && isGone(current.parent) ? null : current))
     onSelect((current) => (current && isGone(current.path) ? null : current))
+    onDeleted?.(entry)
     setPendingDelete(null)
     pendingFocus.current = parent
     loadDirectory(parent)
@@ -472,6 +477,11 @@ export function FileTree({ projectId, selected, onSelect }: FileTreeProps) {
               <FileIcon className="tree-icon" />
             )}
             <span className="tree-name">{entry.name}</span>
+            {modifiedPaths?.has(entry.path) && (
+              <span className="modified-dot" title="Modificări nesalvate">
+                <span className="sr-only">(nesalvat)</span>
+              </span>
+            )}
           </button>
           <button
             type="button"

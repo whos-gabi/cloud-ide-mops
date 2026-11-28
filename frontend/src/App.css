@@ -1057,6 +1057,138 @@ body:has(.workspace-page) {
   color: var(--text-muted);
 }
 
+/* ---------- Proiect: editorul de cod (US07) ---------- */
+
+.workspace-main.is-editor {
+  padding: 0.75rem 1rem 1rem;
+}
+
+.file-view .file-view-header {
+  flex-wrap: wrap;
+}
+
+.file-view .file-view-path {
+  flex: 1;
+}
+
+.save-state {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.save-state.is-dirty {
+  color: #fbbf24;
+}
+
+.btn-primary.btn-save {
+  width: auto;
+  margin-top: 0;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.8rem;
+}
+
+.editor-tabs {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  margin-bottom: -0.5rem;
+  scrollbar-width: thin;
+}
+
+.editor-tab {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-bottom-color: transparent;
+  border-radius: 8px 8px 0 0;
+  color: var(--text-secondary);
+}
+
+.editor-tab.is-active {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border-color: var(--border-focus);
+  border-bottom-color: transparent;
+}
+
+.editor-tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 220px;
+  padding: 0.4rem 0.3rem 0.4rem 0.75rem;
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.editor-tab-close {
+  width: 22px;
+  height: 22px;
+  margin-right: 0.3rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  color: var(--text-muted);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.editor-tab-close:hover {
+  color: var(--text-primary);
+  background: var(--bg-subtle);
+}
+
+.editor-tab-label:focus-visible,
+.editor-tab-close:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: -2px;
+}
+
+/* Bulina pentru modificări nesalvate: în file și în arborele de fișiere. */
+.modified-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fbbf24;
+}
+
+.tree-label .modified-dot {
+  margin-left: auto;
+  margin-right: 0.2rem;
+}
+
+.editor-frame {
+  flex: 1;
+  min-height: 240px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.editor-frame[hidden] {
+  display: none;
+}
+
+.code-editor {
+  height: 100%;
+}
+
 /* Exploratorul e în stânga pe ecrane late și deasupra pe cele înguste. */
 .only-narrow {
   display: none;
@@ -1659,4 +1791,15 @@ body:has(.workspace-page) {
 .btn-logout-sm:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+/* Pagina proiectului (editorul) ocupă tot ecranul: are propriul antet, cu
+   „Proiectele mele” și „Deconectare”, deci bara de sus nu mai e necesară. */
+.protected-shell:has(.workspace-page) {
+  max-width: none;
+  display: block;
+}
+
+.protected-shell:has(.workspace-page) > .topbar {
+  display: none;
 }
