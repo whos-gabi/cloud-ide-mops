@@ -3,6 +3,7 @@ import { deleteEnvironment, getEnvironment, startEnvironment } from '../controll
 import {
   createEntry,
   deleteEntry,
+  fileTooLarge,
   listFiles,
   readFileContent,
   saveFileContent,
@@ -34,6 +35,7 @@ projectRouter.put(
   '/:projectId/files/content',
   express.text({ type: 'text/plain', limit: MAX_EDITOR_FILE_BYTES }),
   saveFileContent,
+  fileTooLarge,
 )
 projectRouter.get('/:projectId/environment', getEnvironment)
 projectRouter.post('/:projectId/environment/start', startEnvironment)

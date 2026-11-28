@@ -51,12 +51,15 @@ const editorTheme = EditorView.theme({
 })
 
 interface CodeEditorProps {
-  // Fișierul deschis; fiecare își păstrează textul, cursorul și istoricul de undo.
+  // Deschiderea fișierului (id-ul filei); fiecare își păstrează textul, cursorul
+  // și istoricul de undo. O filă închisă și redeschisă pornește de la zero.
+  docId: string
+  // Calea fișierului: alege limbajul și e trimisă înapoi la onChange/onSave.
   path: string
-  // Conținutul cu care pornește editorul când fișierul e deschis prima dată.
+  // Conținutul cu care pornește editorul când fila e afișată prima dată.
   initialContent: string
-  // Fișierele încă deschise; stările celorlalte sunt uitate.
-  openPaths: readonly string[]
+  // Filele încă deschise; stările celorlalte sunt uitate.
+  openDocIds: readonly string[]
   readOnly?: boolean
   onChange: (path: string, content: string) => void
   // Ctrl+S / Cmd+S.
@@ -67,10 +70,19 @@ interface CodeEditorProps {
  * Editorul de cod (CodeMirror 6): numere de linie, evidențierea sintaxei,
  * indentare automată, căutare (Ctrl+F) și undo/redo.
  */
-export function CodeEditor({ path, initialContent, openPaths, readOnly = false, onChange, onSave }: CodeEditorProps) {
+export function CodeEditor({
+  docId,
+  path,
+  initialContent,
+  openDocIds,
+  readOnly = false,
+  onChange,
+  onSave,
+}: CodeEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const statesRef = useRef(new Map<string, EditorState>())
+  const docIdRef = useRef(docId)
   const pathRef = useRef(path)
   // Ultimele callback-uri, fără să reconstruim editorul la fiecare randare.
   const callbacks = useRef({ onChange, onSave })
@@ -118,21 +130,26 @@ export function CodeEditor({ path, initialContent, openPaths, readOnly = false, 
 
   useEffect(() => {
     const view = viewRef.current
-    if (!view || pathRef.current === path) return
-    statesRef.current.set(pathRef.current, view.state)
+    if (!view || docIdRef.current === docId) return
+    statesRef.current.set(docIdRef.current, view.state)
+    docIdRef.current = docId
     pathRef.current = path
-    view.setState(statesRef.current.get(path) ?? createState(path, initialContent))
-    view.focus()
-    // `initialContent` contează doar la prima deschidere a fișierului.
+    view.setState(statesRef.current.get(docId) ?? createState(path, initialContent))
+    // Focusul trece în editor doar dacă era deja în panoul editorului (ex. pe o
+    // filă) sau nicăieri: nu îl luăm din arbore sau dintr-un câmp în care scrii.
+    const focused = document.activeElement
+    const panel = hostRef.current?.closest('.file-view')
+    if (!focused || focused === document.body || panel?.contains(focused)) view.focus()
+    // `initialContent` contează doar prima dată când fila e afișată.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path])
+  }, [docId])
 
   useEffect(() => {
-    const open = new Set(openPaths)
+    const open = new Set(openDocIds)
     for (const key of [...statesRef.current.keys()]) {
       if (!open.has(key)) statesRef.current.delete(key)
     }
-  }, [openPaths])
+  }, [openDocIds])
 
   return <div ref={hostRef} className="code-editor" />
 }

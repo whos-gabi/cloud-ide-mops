@@ -430,6 +430,10 @@ func handleFileError(w http.ResponseWriter, err error) {
 	case errors.Is(err, syscall.ENOTDIR):
 		writeError(w, http.StatusBadRequest, "parent is not a directory")
 
+	// e.g. writing a file's content to a path that is a directory.
+	case errors.Is(err, syscall.EISDIR):
+		writeError(w, http.StatusBadRequest, "path is not a regular file")
+
 	default:
 		log.Printf("filesystem error: %v", err)
 		writeError(w, http.StatusInternalServerError, "filesystem operation failed")

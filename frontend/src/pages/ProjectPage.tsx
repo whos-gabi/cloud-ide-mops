@@ -1,5 +1,5 @@
-import { Suspense, lazy, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
+import { Link, useBlocker, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { projectsApi } from '../api/projects.api'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -36,6 +36,15 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
   const editor = useOpenFiles(projectId)
   // Fila cu modificări nesalvate pe care utilizatorul vrea s-o închidă.
   const [pendingClose, setPendingClose] = useState<OpenFile | null>(null)
+  const [confirmLogout, setConfirmLogout] = useState(false)
+  const unsaved = editor.dirtyPaths.size
+
+  // Plecarea din pagină în aplicație („Proiectele mele”, Înapoi) cu fișiere
+  // nesalvate cere confirmare; reîncărcarea și închiderea tabului le prinde
+  // `beforeunload` din useOpenFiles.
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) => unsaved > 0 && currentLocation.pathname !== nextLocation.pathname,
+  )
   const environment = useEnvironment(projectId)
   // Când mediul (re)devine pornit, arborele își reîncarcă fișierele.
   const [treeKey, setTreeKey] = useState(0)
@@ -92,13 +101,18 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
     setReloadKey((key) => key + 1)
   }
 
-  const handleLogout = async () => {
+  const doLogout = async () => {
     setLoggingOut(true)
     try {
       await logout()
     } finally {
       setLoggingOut(false)
     }
+  }
+
+  const handleLogout = () => {
+    if (unsaved > 0) setConfirmLogout(true)
+    else void doLogout()
   }
 
   if (state.status === 'loading') {
@@ -199,7 +213,7 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
               onClose={requestClose}
               onChange={editor.edit}
               onSave={(path) => void editor.save(path)}
-              onRetry={editor.reload}
+              onRetry={editor.retry}
             />
           ) : (
             <EmptyEditor selected={selected} />
@@ -222,8 +236,62 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
           onCancel={() => setPendingClose(null)}
         />
       )}
+
+      {(blocker.state === 'blocked' || confirmLogout) && (
+        <ConfirmDialog
+          title={
+            confirmLogout ? 'Te deconectezi fără să salvezi?' : 'Pleci din proiect fără să salvezi?'
+          }
+          message={
+            <p>
+              {unsaved === 1 ? 'Un fișier are' : `${unsaved} fișiere au`} modificări nesalvate, care se
+              pierd.
+            </p>
+          }
+          confirmLabel={confirmLogout ? 'Deconectează-te' : 'Pleacă fără salvare'}
+          busyLabel="Se deconectează…"
+          busy={loggingOut}
+          error={null}
+          onConfirm={() => {
+            editor.discardAll()
+            if (confirmLogout) {
+              setConfirmLogout(false)
+              void doLogout()
+            } else if (blocker.state === 'blocked') {
+              blocker.proceed()
+            }
+          }}
+          onCancel={() => {
+            setConfirmLogout(false)
+            if (blocker.state === 'blocked') blocker.reset()
+          }}
+        />
+      )}
     </div>
   )
+}
+
+// Dacă bucata de cod a editorului nu se poate încărca (ex. după un deploy nou,
+// fișierul vechi nu mai există pe server), arătăm un mesaj, nu o pagină goală.
+// Modificările nesalvate sunt păstrate în tab, deci reîncărcarea nu le pierde.
+class EditorErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <div className="alert err alert-row" role="alert">
+        <span>Editorul nu s-a putut încărca. Reîncarcă pagina.</span>
+        <button type="button" className="alert-action" onClick={() => window.location.reload()}>
+          Reîncarcă
+        </button>
+      </div>
+    )
+  }
 }
 
 function EmptyEditor({ selected }: { selected: FileEntry | null }) {
@@ -258,15 +326,15 @@ interface EditorPanelProps {
 
 // US07: filele fișierelor deschise și editorul celui activ.
 function EditorPanel({ files, active, onActivate, onClose, onChange, onSave, onRetry }: EditorPanelProps) {
-  const openPaths = files.map((file) => file.path)
+  const openDocIds = files.map((file) => String(file.id))
   // Editorul rămâne montat cât timp e vreun fișier gata, ca fiecare să-și păstreze
   // istoricul: cât se încarcă fila activă, arată (ascuns) ultimul fișier gata.
-  const [lastReadyPath, setLastReadyPath] = useState<string | null>(null)
+  const [lastReadyId, setLastReadyId] = useState<number | null>(null)
   const activeReady = active?.status === 'ready' ? active : null
   // Starea se ajustează la randare (nu într-un efect), cum recomandă React.
-  if (activeReady && activeReady.path !== lastReadyPath) setLastReadyPath(activeReady.path)
+  if (activeReady && activeReady.id !== lastReadyId) setLastReadyId(activeReady.id)
   const ready = files.filter((file) => file.status === 'ready')
-  const shown = activeReady ?? ready.find((file) => file.path === lastReadyPath) ?? ready[0] ?? null
+  const shown = activeReady ?? ready.find((file) => file.id === lastReadyId) ?? ready[0] ?? null
   const directory = active ? parentPath(active.path) : ''
   const dirty = active ? isDirty(active) : false
 
@@ -277,7 +345,7 @@ function EditorPanel({ files, active, onActivate, onClose, onChange, onSave, onR
           const isActive = file.path === active?.path
           const modified = isDirty(file)
           return (
-            <div key={file.path} className={`editor-tab${isActive ? ' is-active' : ''}`}>
+            <div key={file.id} className={`editor-tab${isActive ? ' is-active' : ''}`}>
               <button
                 type="button"
                 role="tab"
@@ -329,6 +397,12 @@ function EditorPanel({ files, active, onActivate, onClose, onChange, onSave, onR
             </button>
           </header>
 
+          {active.restored && (
+            <div className="alert ok" role="status">
+              Am recuperat modificările nesalvate din acest tab. Salvează-le sau închide fila ca să renunți la ele.
+            </div>
+          )}
+
           {active.saveError && (
             <div className="alert err" role="alert">
               Nu am putut salva fișierul. {active.saveError}
@@ -354,23 +428,26 @@ function EditorPanel({ files, active, onActivate, onClose, onChange, onSave, onR
       )}
 
       {shown && (
-        <div className="editor-frame" hidden={shown.path !== active?.path}>
-          <Suspense
-            fallback={
-              <div className="loading-state" role="status">
-                <span className="spinner" aria-hidden="true" />
-                Se încarcă editorul…
-              </div>
-            }
-          >
-            <CodeEditor
-              path={shown.path}
-              initialContent={shown.saved}
-              openPaths={openPaths}
-              onChange={onChange}
-              onSave={onSave}
-            />
-          </Suspense>
+        <div className="editor-frame" hidden={shown.id !== active?.id}>
+          <EditorErrorBoundary>
+            <Suspense
+              fallback={
+                <div className="loading-state" role="status">
+                  <span className="spinner" aria-hidden="true" />
+                  Se încarcă editorul…
+                </div>
+              }
+            >
+              <CodeEditor
+                docId={String(shown.id)}
+                path={shown.path}
+                initialContent={shown.content}
+                openDocIds={openDocIds}
+                onChange={onChange}
+                onSave={onSave}
+              />
+            </Suspense>
+          </EditorErrorBoundary>
         </div>
       )}
     </article>

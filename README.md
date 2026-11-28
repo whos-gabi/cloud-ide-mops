@@ -94,7 +94,7 @@ Erorile au forma `{ error, code, fields? }`: `error` e mesajul pentru utilizator
 | `POST /api/projects/:projectId/files` | US08 | `{ parent, name, type }` | `201 { entry }` · `400 VALIDATION_ERROR` · `400 INVALID_PATH` · `404 PATH_NOT_FOUND` · `409 NAME_TAKEN` · `503` |
 | `DELETE /api/projects/:projectId/files?path=&type=` | US08 | – | `204`; un director se șterge cu tot conținutul · `400 VALIDATION_ERROR` · `400 INVALID_PATH` · `404 PATH_NOT_FOUND` · `503` |
 | `GET /api/projects/:projectId/files/content?path=` | US07 | – | `200 { path, content }`, doar fișiere text de cel mult 2 MB · `400 VALIDATION_ERROR` · `400 INVALID_PATH` · `404 PATH_NOT_FOUND` · `413 FILE_TOO_LARGE` · `415 NOT_A_TEXT_FILE` · `503` |
-| `PUT /api/projects/:projectId/files/content?path=` | US07 | conținutul, ca `text/plain` | `204` · `400 VALIDATION_ERROR` · `404 PATH_NOT_FOUND` (directorul nu mai există) · `413` (peste 2 MB) · `415 TEXT_BODY_REQUIRED` · `503` |
+| `PUT /api/projects/:projectId/files/content?path=` | US07 | conținutul, ca `text/plain` | `204` · `400 VALIDATION_ERROR` · `404 PATH_NOT_FOUND` (directorul nu mai există) · `413 FILE_TOO_LARGE` (peste 2 MB) · `415 TEXT_BODY_REQUIRED` · `503` |
 | `GET /api/projects/:projectId/environment` | US16 | – | `200 { status }`: `starting`, `running`, `stopped` sau `deleted` · `404 PROJECT_NOT_FOUND` · `503` |
 | `POST /api/projects/:projectId/environment/start` | US16 | – | `200 { status }`; un mediu șters se creează din nou, cu aceleași fișiere · `404` · `503` |
 | `DELETE /api/projects/:projectId/environment` | US16 | – | `204`; se șterge mediul (podul), fișierele rămân · `404` · `503` |

@@ -195,6 +195,7 @@ describe('PUT /api/projects/:projectId/files/content', () => {
     assert.equal((await save(project, 'main.py', 'a'.repeat(2 * 1024 * 1024 - 10))).status, 204)
     const res = await save(project, 'main.py', 'a'.repeat(2 * 1024 * 1024 + 10))
     assert.equal(res.status, 413)
+    assert.deepEqual(await res.json(), { error: 'Fișierul este prea mare pentru editor.', code: 'FILE_TOO_LARGE' })
     assert.equal(stored(project, 'main.py')?.length, 2 * 1024 * 1024 - 10)
   })
 

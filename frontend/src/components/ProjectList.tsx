@@ -43,6 +43,9 @@ export function ProjectList({
   onDeleted,
 }: ProjectListProps) {
   const [renamingId, setRenamingId] = useState<string | null>(null)
+  // Cât se salvează o redenumire, celelalte butoane ale listei sunt blocate: altfel
+  // formularul s-ar închide în timpul cererii și o eroare n-ar mai avea unde să apară.
+  const [renameSaving, setRenameSaving] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<Project | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -115,8 +118,11 @@ export function ProjectList({
               <li key={project.id}>
                 <RenameForm
                   project={project}
+                  onSavingChange={setRenameSaving}
                   onDone={(renamed) => {
-                    setRenamingId(null)
+                    setRenameSaving(false)
+                    // Doar dacă tot formularul acesta e deschis.
+                    setRenamingId((id) => (id === project.id ? null : id))
                     if (renamed) onRenamed(renamed)
                   }}
                 />
@@ -130,6 +136,7 @@ export function ProjectList({
                     className="icon-action"
                     aria-label={`Redenumește proiectul ${project.name}`}
                     title="Redenumește"
+                    disabled={renameSaving}
                     onClick={() => setRenamingId(project.id)}
                   >
                     <PencilIcon />
@@ -139,6 +146,7 @@ export function ProjectList({
                     className="icon-action is-danger"
                     aria-label={`Șterge proiectul ${project.name}`}
                     title="Șterge"
+                    disabled={renameSaving}
                     onClick={() => setPendingDelete(project)}
                   >
                     <TrashIcon />
@@ -193,9 +201,11 @@ function ProjectRow({ project, isNew }: { project: Project; isNew: boolean }) {
 // Redenumire pe loc: Enter salvează, Esc renunță.
 function RenameForm({
   project,
+  onSavingChange,
   onDone,
 }: {
   project: Project
+  onSavingChange: (saving: boolean) => void
   onDone: (renamed: Project | null) => void
 }) {
   const [name, setName] = useState(project.name)
@@ -227,6 +237,7 @@ function RenameForm({
     }
 
     setSaving(true)
+    onSavingChange(true)
     setError(null)
     try {
       const { project: renamed } = await projectsApi.rename(project.id, trimmed)
@@ -234,6 +245,7 @@ function RenameForm({
     } catch (err) {
       setError(err instanceof ApiError ? (err.fields?.name ?? err.message) : errorMessage(err))
       setSaving(false)
+      onSavingChange(false)
     }
   }
 
