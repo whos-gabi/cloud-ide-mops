@@ -1057,6 +1057,84 @@ body:has(.workspace-page) {
   color: var(--text-muted);
 }
 
+/* ---------- Proiect: mediul de lucru (US16) ---------- */
+
+.env-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.45rem 1rem;
+  background: var(--bg-input);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.env-bar.is-deleted {
+  background: rgba(251, 191, 36, 0.08);
+}
+
+.env-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+}
+
+.env-status strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.env-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.env-dot[data-status='running'] {
+  background: #22c55e;
+}
+
+.env-dot[data-status='starting'] {
+  background: #60a5fa;
+  animation: env-pulse 1s ease-in-out infinite alternate;
+}
+
+.env-dot[data-status='deleted'] {
+  background: #fbbf24;
+}
+
+@keyframes env-pulse {
+  to {
+    opacity: 0.35;
+  }
+}
+
+.env-note {
+  min-width: 0;
+}
+
+.env-note.is-error {
+  color: #fca5a5;
+}
+
+.env-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 0.4rem;
+}
+
+.btn-primary.btn-env {
+  width: auto;
+  margin-top: 0;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
 /* ---------- Proiect: editorul de cod (US07) ---------- */
 
 .workspace-main.is-editor {

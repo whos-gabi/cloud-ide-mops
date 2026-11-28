@@ -1,4 +1,5 @@
 import express, { Router } from 'express'
+import { deleteEnvironment, getEnvironment, startEnvironment } from '../controllers/environment.controller.js'
 import {
   createEntry,
   deleteEntry,
@@ -34,3 +35,6 @@ projectRouter.put(
   express.text({ type: 'text/plain', limit: MAX_EDITOR_FILE_BYTES }),
   saveFileContent,
 )
+projectRouter.get('/:projectId/environment', getEnvironment)
+projectRouter.post('/:projectId/environment/start', startEnvironment)
+projectRouter.delete('/:projectId/environment', deleteEnvironment)

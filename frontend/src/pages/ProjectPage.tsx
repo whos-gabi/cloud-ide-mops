@@ -3,9 +3,11 @@ import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { projectsApi } from '../api/projects.api'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { EnvironmentBar } from '../components/EnvironmentBar'
 import { FileTree } from '../components/FileTree'
 import { FileIcon } from '../components/icons'
 import { useAuth } from '../context/AuthContext'
+import { useEnvironment } from '../hooks/useEnvironment'
 import { isDirty, useOpenFiles, type OpenFile } from '../hooks/useOpenFiles'
 import { parentPath, type FileEntry } from '../types/file'
 import { findLanguage, type Project } from '../types/project'
@@ -34,6 +36,14 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
   const editor = useOpenFiles(projectId)
   // Fila cu modificări nesalvate pe care utilizatorul vrea s-o închidă.
   const [pendingClose, setPendingClose] = useState<OpenFile | null>(null)
+  const environment = useEnvironment(projectId)
+  // Când mediul (re)devine pornit, arborele își reîncarcă fișierele.
+  const [treeKey, setTreeKey] = useState(0)
+  const [lastEnvStatus, setLastEnvStatus] = useState(environment.status)
+  if (environment.status !== lastEnvStatus) {
+    setLastEnvStatus(environment.status)
+    if (environment.status === 'running' && lastEnvStatus !== null) setTreeKey((key) => key + 1)
+  }
 
   // Un fișier ales în arbore se deschide în editor; un director doar se selectează.
   // Arborele trimite o funcție doar după ștergeri, care nu deschid nimic.
@@ -163,8 +173,17 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
         </button>
       </header>
 
+      <EnvironmentBar
+        status={environment.status}
+        error={environment.error}
+        onRetry={environment.refresh}
+        onStart={environment.start}
+        onDelete={environment.remove}
+      />
+
       <div className="workspace">
         <FileTree
+          key={treeKey}
           projectId={project.id}
           selected={selected}
           onSelect={select}

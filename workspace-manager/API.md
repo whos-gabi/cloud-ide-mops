@@ -160,13 +160,32 @@ cu același `workspaceID` primește `409`, deci folosește un ID nou pentru fiec
 204 No Content
 ```
 
+### Ștergere mediu (US16)
+
+```http
+DELETE /workspaces/{workspaceID}/environment
+```
+
+Șterge Deployment-ul și Service-ul, deci eliberează CPU-ul și memoria mediului,
+dar **păstrează PVC-ul cu fișierele**. Părțile care lipsesc deja sunt ignorate.
+Dacă workspace-ul nu există (nici PVC-ul): `404 Not Found`.
+
+```text
+204 No Content
+```
+
+Până la următoarea pornire, statusul e `deleted`, iar operațiile pe fișiere primesc
+`503`, ca la un workspace oprit.
+
 ### Pornire workspace
 
 ```http
 POST /workspaces/{workspaceID}/start
 ```
 
-Setează Deployment-ul la `replicas=1`. Dacă workspace-ul nu există: `404 Not Found`.
+Setează Deployment-ul la `replicas=1`. Dacă mediul a fost șters (US16), creează
+din nou Deployment-ul și Service-ul pe același PVC, deci fișierele rămân. Dacă
+workspace-ul nu există: `404 Not Found`.
 
 Răspuns:
 
@@ -201,8 +220,10 @@ Răspunsuri posibile:
 starting
 running
 stopped
+deleted
 ```
 
+`deleted` înseamnă că mediul a fost șters (US16), dar fișierele (PVC-ul) există.
 Statusul este trimis ca text simplu, nu ca JSON.
 
 ### Citire fișier

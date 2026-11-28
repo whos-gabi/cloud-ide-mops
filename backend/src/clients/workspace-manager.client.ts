@@ -63,6 +63,11 @@ export interface WorkspaceDirectory {
   children?: { name: string; type: 'file' | 'directory' | 'symlink'; size?: number }[]
 }
 
+// What GET /workspaces/{id}/status answers. "deleted" (US16): the files are
+// kept, the environment isn't.
+export const WORKSPACE_STATUSES = ['starting', 'running', 'stopped', 'deleted'] as const
+export type WorkspaceStatus = (typeof WORKSPACE_STATUSES)[number]
+
 export const workspaceManager = {
   // Creates and starts the workspace (Deployment, Service and volume).
   async createWorkspace(workspaceId: string, userId: string): Promise<void> {
@@ -72,6 +77,24 @@ export const workspaceManager = {
   // Deletes the workspace and its files. Succeeds if it's already gone.
   async deleteWorkspace(workspaceId: string): Promise<void> {
     await request('DELETE', workspacePath(workspaceId))
+  },
+
+  async getStatus(workspaceId: string): Promise<WorkspaceStatus> {
+    const status = (await request('GET', `${workspacePath(workspaceId)}/status`)).trim()
+    if (!(WORKSPACE_STATUSES as readonly string[]).includes(status)) {
+      throw new WorkspaceManagerError(502, `GET ${workspacePath(workspaceId)}/status: unknown status ${status}`)
+    }
+    return status as WorkspaceStatus
+  },
+
+  // Starts the workspace; a deleted environment is created again, with the same files.
+  async startWorkspace(workspaceId: string): Promise<void> {
+    await request('POST', `${workspacePath(workspaceId)}/start`)
+  },
+
+  // US16. Deletes the environment (the pod), keeps the files. Succeeds if it's already gone.
+  async deleteEnvironment(workspaceId: string): Promise<void> {
+    await request('DELETE', `${workspacePath(workspaceId)}/environment`)
   },
 
   // Paths are relative to the workspace root ("" is the root itself). File

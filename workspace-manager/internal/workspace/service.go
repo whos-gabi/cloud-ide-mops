@@ -75,14 +75,65 @@ func (s *WorkspaceService) CreateWorkspace(ctx context.Context, req CreateWorksp
 	return nil
 }
 
+// StartWorkspace scales the Deployment to one pod. If the environment was
+// deleted (US16: Deployment and Service gone, PVC kept), it is created again
+// on the same PVC, so the files are back. Without a PVC it's a not-found error.
 func (s *WorkspaceService) StartWorkspace(
 	ctx context.Context,
 	workspaceID string,
 ) error {
-	if err := s.k8s.ScaleDeployment(ctx, s.namespace, workspaceID, 1); err != nil {
+	err := s.k8s.ScaleDeployment(ctx, s.namespace, workspaceID, 1)
+	if apierrors.IsNotFound(err) {
+		err = s.recreateEnvironment(ctx, workspaceID)
+	}
+	if err != nil {
 		return fmt.Errorf("error starting workspace: %w", err)
 	}
 
+	return nil
+}
+
+// recreateEnvironment builds a deleted environment again from its PVC, which
+// still has the owner's user-id label.
+func (s *WorkspaceService) recreateEnvironment(ctx context.Context, workspaceID string) error {
+	pvc, err := s.k8s.GetPVC(ctx, s.namespace, pvcName(workspaceID))
+	if err != nil {
+		return err
+	}
+	req := CreateWorkspaceRequest{WorkspaceID: workspaceID, UserID: pvc.Labels["user-id"]}
+
+	// The Service may have survived a half-finished delete.
+	_, err = s.k8s.CreateService(ctx, s.namespace, BuildService(req))
+	if err != nil && !apierrors.IsAlreadyExists(err) {
+		return fmt.Errorf("recreate service: %w", err)
+	}
+	// Two starts at once: the second finds the first one's Deployment.
+	_, err = s.k8s.CreateDeployment(ctx, s.namespace, BuildDeployment(req))
+	if err != nil && !apierrors.IsAlreadyExists(err) {
+		return fmt.Errorf("recreate deployment: %w", err)
+	}
+	return nil
+}
+
+// DeleteEnvironment (US16) removes the Deployment and the Service, which frees
+// the CPU and memory, but keeps the PVC with the files. StartWorkspace makes a
+// new environment. Parts already gone are skipped; a workspace without a PVC
+// is a not-found error.
+func (s *WorkspaceService) DeleteEnvironment(
+	ctx context.Context,
+	workspaceID string,
+) error {
+	if _, err := s.k8s.GetPVC(ctx, s.namespace, pvcName(workspaceID)); err != nil {
+		return fmt.Errorf("error deleting environment: %w", err)
+	}
+	err := s.k8s.DeleteDeployment(ctx, s.namespace, workspaceID)
+	if err != nil && !apierrors.IsNotFound(err) {
+		return fmt.Errorf("error deleting deployment: %w", err)
+	}
+	err = s.k8s.DeleteService(ctx, s.namespace, workspaceID)
+	if err != nil && !apierrors.IsNotFound(err) {
+		return fmt.Errorf("error deleting service: %w", err)
+	}
 	return nil
 }
 
@@ -126,6 +177,12 @@ func (s *WorkspaceService) GetWorkspaceStatus(
 	workspaceID string,
 ) (string, error) {
 	deployment, err := s.k8s.GetDeployment(ctx, s.namespace, workspaceID)
+	if apierrors.IsNotFound(err) {
+		// US16: the files are still there, the environment isn't.
+		if _, pvcErr := s.k8s.GetPVC(ctx, s.namespace, pvcName(workspaceID)); pvcErr == nil {
+			return "deleted", nil
+		}
+	}
 	if err != nil {
 		return "", fmt.Errorf("error getting workspace status: %w", err)
 	}
@@ -328,10 +385,15 @@ func (s *WorkspaceService) fileAgentRequest(
 			return nil, fmt.Errorf("%s: %w", op, err)
 		}
 		// A workspace that doesn't exist (any more) is a 404, not "starting".
+		// One whose environment was deleted (US16) still has its PVC: like a
+		// stopped one, it's unavailable until it starts again.
 		if s.k8s != nil {
 			_, getErr := s.k8s.GetDeployment(ctx, s.namespace, workspaceID)
 			if apierrors.IsNotFound(getErr) {
-				return nil, fmt.Errorf("%s: %w", op, getErr)
+				_, pvcErr := s.k8s.GetPVC(ctx, s.namespace, pvcName(workspaceID))
+				if apierrors.IsNotFound(pvcErr) {
+					return nil, fmt.Errorf("%s: %w", op, getErr)
+				}
 			}
 		}
 		return nil, fmt.Errorf("%s: %w: %w", op, ErrUnavailable, err)

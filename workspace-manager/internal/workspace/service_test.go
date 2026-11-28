@@ -306,3 +306,111 @@ func TestDeleteDirectoryCallsTheFileAgent(t *testing.T) {
 		t.Fatalf("unexpected file agent request %q", got)
 	}
 }
+
+// US16 · Ștergere mediu
+
+func createTestWorkspace(t *testing.T, service *WorkspaceService) {
+	t.Helper()
+	if err := service.CreateWorkspace(context.Background(), CreateWorkspaceRequest{WorkspaceID: "ws-1", UserID: "user-1"}); err != nil {
+		t.Fatalf("create workspace: %v", err)
+	}
+}
+
+func TestDeleteEnvironmentKeepsThePVC(t *testing.T) {
+	service, clientset := newFakeKubernetesService(t)
+	ctx := context.Background()
+	createTestWorkspace(t, service)
+
+	if err := service.DeleteEnvironment(ctx, "ws-1"); err != nil {
+		t.Fatalf("delete environment: %v", err)
+	}
+
+	if _, err := clientset.AppsV1().Deployments("cloud-ide").Get(ctx, "ws-1", metav1.GetOptions{}); !apierrors.IsNotFound(err) {
+		t.Fatalf("expected deployment to be gone, got %v", err)
+	}
+	if _, err := clientset.CoreV1().Services("cloud-ide").Get(ctx, "ws-1", metav1.GetOptions{}); !apierrors.IsNotFound(err) {
+		t.Fatalf("expected service to be gone, got %v", err)
+	}
+	if _, err := clientset.CoreV1().PersistentVolumeClaims("cloud-ide").Get(ctx, "ws-1-pvc", metav1.GetOptions{}); err != nil {
+		t.Fatalf("expected pvc to stay, got %v", err)
+	}
+
+	status, err := service.GetWorkspaceStatus(ctx, "ws-1")
+	if err != nil || status != "deleted" {
+		t.Fatalf("expected status deleted, got %q, %v", status, err)
+	}
+
+	// Deleting it again is not an error.
+	if err := service.DeleteEnvironment(ctx, "ws-1"); err != nil {
+		t.Fatalf("delete deleted environment: %v", err)
+	}
+}
+
+func TestDeleteEnvironmentOfAMissingWorkspaceIsNotFound(t *testing.T) {
+	service, _ := newFakeKubernetesService(t)
+
+	err := service.DeleteEnvironment(context.Background(), "ws-gone")
+
+	if !apierrors.IsNotFound(err) {
+		t.Fatalf("expected a not-found error, got %v", err)
+	}
+}
+
+func TestStartRecreatesADeletedEnvironmentOnTheSamePVC(t *testing.T) {
+	service, clientset := newFakeKubernetesService(t)
+	ctx := context.Background()
+	createTestWorkspace(t, service)
+	if err := service.DeleteEnvironment(ctx, "ws-1"); err != nil {
+		t.Fatalf("delete environment: %v", err)
+	}
+
+	if err := service.StartWorkspace(ctx, "ws-1"); err != nil {
+		t.Fatalf("start workspace: %v", err)
+	}
+
+	deployment, err := clientset.AppsV1().Deployments("cloud-ide").Get(ctx, "ws-1", metav1.GetOptions{})
+	if err != nil {
+		t.Fatalf("expected a new deployment, got %v", err)
+	}
+	if deployment.Spec.Replicas == nil || *deployment.Spec.Replicas != 1 {
+		t.Fatalf("expected one replica, got %v", deployment.Spec.Replicas)
+	}
+	if deployment.Labels["user-id"] != "user-1" {
+		t.Fatalf("expected the owner's label, got %v", deployment.Labels)
+	}
+	if claim := deployment.Spec.Template.Spec.Volumes[0].PersistentVolumeClaim; claim == nil || claim.ClaimName != "ws-1-pvc" {
+		t.Fatalf("expected the old pvc to be mounted, got %+v", deployment.Spec.Template.Spec.Volumes)
+	}
+	if _, err := clientset.CoreV1().Services("cloud-ide").Get(ctx, "ws-1", metav1.GetOptions{}); err != nil {
+		t.Fatalf("expected a new service, got %v", err)
+	}
+	if status, _ := service.GetWorkspaceStatus(ctx, "ws-1"); status == "deleted" {
+		t.Fatal("status still says deleted after start")
+	}
+}
+
+func TestStartOfAMissingWorkspaceIsNotFound(t *testing.T) {
+	service, _ := newFakeKubernetesService(t)
+
+	err := service.StartWorkspace(context.Background(), "ws-gone")
+
+	if !apierrors.IsNotFound(err) {
+		t.Fatalf("expected a not-found error, got %v", err)
+	}
+}
+
+func TestFileCallOnADeletedEnvironmentIsUnavailable(t *testing.T) {
+	service, _ := newFakeKubernetesService(t)
+	createTestWorkspace(t, service)
+	if err := service.DeleteEnvironment(context.Background(), "ws-1"); err != nil {
+		t.Fatalf("delete environment: %v", err)
+	}
+	url := closedServerURL()
+	service.fileAgentBaseURL = func(string) string { return url }
+
+	_, err := service.ReadFile(context.Background(), "ws-1", "a.txt")
+
+	if !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("expected ErrUnavailable, got %v", err)
+	}
+}
