@@ -351,4 +351,25 @@ describe('GET /api/projects', () => {
     assert.equal(res.status, 200)
     assert.deepEqual((await res.json()).projects, [second, first])
   })
+
+  // US05: the list is ordered by the last change, not by creation.
+  it('moves a project to the top when one of its files changes', async () => {
+    const user = await loggedIn()
+    const first = (await (await createProject(user, { name: 'Primul', language: 'python' })).json()).project
+    const second = (await (await createProject(user, { name: 'Al doilea', language: 'java' })).json()).project
+
+    const added = await fetch(`${server.url}/api/projects/${first.id}/files`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: user.cookie },
+      body: JSON.stringify({ name: 'nou.py', type: 'file' }),
+    })
+    assert.equal(added.status, 201)
+
+    const { projects } = await (await listProjects(user)).json()
+    assert.deepEqual(
+      projects.map((p: { id: string }) => p.id),
+      [first.id, second.id],
+    )
+    assert.ok(projects[0].updatedAt > first.updatedAt, 'updatedAt did not move forward')
+  })
 })
