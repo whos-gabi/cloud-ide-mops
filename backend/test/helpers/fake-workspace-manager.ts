@@ -7,7 +7,8 @@ import type { AddressInfo } from 'node:net'
 import { posix } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-export type FakeEntry = { type: 'file'; content: string } | { type: 'directory' }
+// Tests may put a Buffer in a file, e.g. to stand for an image.
+export type FakeEntry = { type: 'file'; content: string | Buffer } | { type: 'directory' }
 
 export interface FakeWorkspace {
   userId: string
@@ -42,9 +43,9 @@ const WORKSPACE_ID = /^ws-[a-z0-9]([-a-z0-9]{0,46}[a-z0-9])?$/
 class Answer extends Error {
   constructor(
     readonly status: number,
-    readonly body = '',
+    readonly body: string | Buffer = '',
   ) {
-    super(body)
+    super(String(body))
   }
 }
 
@@ -160,6 +161,24 @@ export async function startFakeWorkspaceManager({
       const path = cleanPath(url.searchParams.get('path'))
       requireParentDirectory(workspace, path)
       if (workspace.files.has(path)) return new Answer(409, 'file already exists')
+      workspace.files.set(path, { type: 'file', content: await readBody(req) })
+      return new Answer(204)
+    }
+
+    if (method === 'GET' && rest === '/files') {
+      const workspace = workspaceFor(id)
+      const path = cleanPath(url.searchParams.get('path'))
+      requireEntry(workspace, path, 'file')
+      const entry = workspace.files.get(path) as { type: 'file'; content: string | Buffer }
+      return new Answer(200, entry.content)
+    }
+
+    // Like the file agent: creates the file if it's missing.
+    if (method === 'PUT' && rest === '/files') {
+      const workspace = workspaceFor(id)
+      const path = cleanPath(url.searchParams.get('path'))
+      requireParentDirectory(workspace, path)
+      if (workspace.files.get(path)?.type === 'directory') return new Answer(400, 'path is not a regular file')
       workspace.files.set(path, { type: 'file', content: await readBody(req) })
       return new Answer(204)
     }

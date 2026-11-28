@@ -57,5 +57,11 @@ export const deleteEntryQuerySchema = z.object({
   type: z.enum(['file', 'directory'], { error: 'Alege dacă e fișier sau director.' }),
 })
 
+// US07: the file the editor opens or saves.
+export const fileContentQuerySchema = z.object({
+  path: path.refine((value) => value !== '', { error: 'Alege un fișier.' }),
+})
+
 export type CreateEntryInput = z.output<typeof createEntrySchema>
 export type DeleteEntryInput = z.output<typeof deleteEntryQuerySchema>
+export type FileContentQuery = z.output<typeof fileContentQuerySchema>

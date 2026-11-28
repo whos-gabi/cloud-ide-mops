@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -191,5 +192,23 @@ func TestCreateInsideAFileIsABadRequest(t *testing.T) {
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("%s: expected status %d, got %d: %s", call.target, http.StatusBadRequest, rec.Code, rec.Body.String())
 		}
+	}
+}
+
+func TestWritingContentToADirectoryIsABadRequest(t *testing.T) {
+	agent, dir := newTestAgent(t)
+	if err := os.Mkdir(filepath.Join(dir, "src"), 0755); err != nil {
+		t.Fatalf("create directory: %v", err)
+	}
+
+	req := httptest.NewRequest(http.MethodPut, "/files?path=src", strings.NewReader("x"))
+	rec := httptest.NewRecorder()
+	agent.handleFile(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected status %d, got %d: %s", http.StatusBadRequest, rec.Code, rec.Body.String())
+	}
+	if info, err := os.Stat(filepath.Join(dir, "src")); err != nil || !info.IsDir() {
+		t.Fatalf("the directory must stay a directory: %v", err)
 	}
 }

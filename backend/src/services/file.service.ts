@@ -6,6 +6,10 @@ import { isValidPath, type CreateEntryInput, type DeleteEntryInput } from '../va
 import type { FileEntryView } from '../views/file.view.js'
 
 const NAME_TAKEN = 'Există deja un element cu acest nume.'
+// US07: the editor opens and saves files up to this size (the body limit of
+// PUT .../files/content uses the same value).
+export const MAX_EDITOR_FILE_BYTES = 2 * 1024 * 1024
+const utf8 = new TextDecoder('utf-8', { fatal: true })
 // One collator for every comparison: creating one per call is slow on big directories.
 const byName = new Intl.Collator('ro', { sensitivity: 'base', numeric: true })
 
@@ -24,6 +28,8 @@ function toHttpError(err: unknown, notFound: string): unknown {
     // E.g. the parent is a file, or a directory was deleted as a file.
     case 400:
       return new HttpError(400, 'INVALID_PATH', 'Calea nu este validă.')
+    case 413:
+      return new HttpError(413, 'FILE_TOO_LARGE', 'Fișierul este prea mare pentru editor.')
     case 503:
       return new HttpError(
         503,
@@ -79,6 +85,37 @@ export class FileService {
     }
     await projectRepository.touch(project.id)
     return { name, path, type, ...(type === 'file' && { size: 0 }) }
+  }
+
+  // US07. Only text: a file with a NUL byte or that isn't valid UTF-8 (an
+  // image, a compiled program) can't be edited as text.
+  async read(project: Project, path: string): Promise<string> {
+    let bytes: Buffer
+    try {
+      bytes = await workspaceManager.readFile(project.workspaceId, path)
+    } catch (err) {
+      throw toHttpError(err, 'Fișierul nu mai există.')
+    }
+    if (bytes.length > MAX_EDITOR_FILE_BYTES) {
+      throw new HttpError(413, 'FILE_TOO_LARGE', 'Fișierul este prea mare pentru editor.')
+    }
+    try {
+      if (bytes.includes(0)) throw new Error('NUL byte')
+      return utf8.decode(bytes)
+    } catch {
+      throw new HttpError(415, 'NOT_A_TEXT_FILE', 'Fișierul nu este text și nu poate fi deschis în editor.')
+    }
+  }
+
+  // Replaces the whole file. Saving a file that was deleted meanwhile creates
+  // it again, as long as its directory still exists.
+  async save(project: Project, path: string, content: string): Promise<void> {
+    try {
+      await workspaceManager.updateFile(project.workspaceId, path, content)
+    } catch (err) {
+      throw toHttpError(err, 'Directorul fișierului nu mai există.')
+    }
+    await projectRepository.touch(project.id)
   }
 
   // A directory goes with everything in it.

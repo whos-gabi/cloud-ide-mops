@@ -18,7 +18,12 @@ interface RequestOptions {
 }
 
 // Returns the response body. Reads config on every call, so tests can point it elsewhere.
-async function request(method: string, path: string, { query, json, body }: RequestOptions = {}): Promise<string> {
+async function request(method: string, path: string, options: RequestOptions = {}): Promise<string> {
+  return (await requestBytes(method, path, options)).toString('utf8')
+}
+
+// Like request, without decoding: file contents may not be text.
+async function requestBytes(method: string, path: string, { query, json, body }: RequestOptions = {}): Promise<Buffer> {
   const { url: baseUrl, token, requestTimeoutMs } = config.workspaceManager
   const url = new URL(path, baseUrl)
   for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, value)
@@ -38,11 +43,15 @@ async function request(method: string, path: string, { query, json, body }: Requ
     throw new WorkspaceManagerError(503, `${method} ${url.pathname}: workspace-manager unreachable`, { cause: err })
   }
 
-  const text = await res.text().catch(() => '')
   if (!res.ok) {
+    const text = await res.text().catch(() => '')
     throw new WorkspaceManagerError(res.status, `${method} ${url.pathname}: ${res.status} ${text.trim()}`)
   }
-  return text
+  try {
+    return Buffer.from(await res.arrayBuffer())
+  } catch (err) {
+    throw new WorkspaceManagerError(503, `${method} ${url.pathname}: response cut off`, { cause: err })
+  }
 }
 
 const workspacePath = (workspaceId: string) => `/workspaces/${encodeURIComponent(workspaceId)}`
@@ -71,6 +80,16 @@ export const workspaceManager = {
   // workspace isn't running.
   async createFile(workspaceId: string, path: string, content: string): Promise<void> {
     await request('POST', `${workspacePath(workspaceId)}/files`, { query: { path }, body: content })
+  },
+
+  // US07. The raw bytes; workspace-manager refuses files over 10 MB.
+  async readFile(workspaceId: string, path: string): Promise<Buffer> {
+    return requestBytes('GET', `${workspacePath(workspaceId)}/files`, { query: { path } })
+  },
+
+  // Replaces the content of a file (creates it if it's missing).
+  async updateFile(workspaceId: string, path: string, content: string): Promise<void> {
+    await request('PUT', `${workspacePath(workspaceId)}/files`, { query: { path }, body: content })
   },
 
   async createDirectory(workspaceId: string, path: string): Promise<void> {
