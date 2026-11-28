@@ -214,6 +214,7 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
               onChange={editor.edit}
               onSave={(path) => void editor.save(path)}
               onRetry={editor.retry}
+              onResolveConflict={editor.resolveConflict}
             />
           ) : (
             <EmptyEditor selected={selected} />
@@ -253,7 +254,7 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
           busy={loggingOut}
           error={null}
           onConfirm={() => {
-            editor.discardAll()
+            editor.discardDirty()
             if (confirmLogout) {
               setConfirmLogout(false)
               void doLogout()
@@ -322,10 +323,20 @@ interface EditorPanelProps {
   onChange: (path: string, content: string) => void
   onSave: (path: string) => void
   onRetry: (path: string) => void
+  onResolveConflict: (path: string, keepMine: boolean) => void
 }
 
 // US07: filele fișierelor deschise și editorul celui activ.
-function EditorPanel({ files, active, onActivate, onClose, onChange, onSave, onRetry }: EditorPanelProps) {
+function EditorPanel({
+  files,
+  active,
+  onActivate,
+  onClose,
+  onChange,
+  onSave,
+  onRetry,
+  onResolveConflict,
+}: EditorPanelProps) {
   const openDocIds = files.map((file) => String(file.id))
   // Editorul rămâne montat cât timp e vreun fișier gata, ca fiecare să-și păstreze
   // istoricul: cât se încarcă fila activă, arată (ascuns) ultimul fișier gata.
@@ -397,7 +408,7 @@ function EditorPanel({ files, active, onActivate, onClose, onChange, onSave, onR
             </button>
           </header>
 
-          {active.restored && (
+          {active.restored && dirty && (
             <div className="alert ok" role="status">
               Am recuperat modificările nesalvate din acest tab. Salvează-le sau închide fila ca să renunți la ele.
             </div>
@@ -413,6 +424,23 @@ function EditorPanel({ files, active, onActivate, onClose, onChange, onSave, onR
             <div className="workspace-placeholder" role="status">
               <span className="spinner" aria-hidden="true" />
               Se deschide fișierul…
+            </div>
+          )}
+
+          {active.status === 'conflict' && (
+            <div className="alert err conflict-alert" role="alert">
+              <p>
+                Ai modificări nesalvate recuperate pentru acest fișier, dar fișierul s-a schimbat pe
+                server între timp. Ce păstrezi?
+              </p>
+              <div className="conflict-actions">
+                <button type="button" className="btn-secondary" onClick={() => onResolveConflict(active.path, false)}>
+                  Versiunea de pe server
+                </button>
+                <button type="button" className="btn-secondary" onClick={() => onResolveConflict(active.path, true)}>
+                  Modificările mele
+                </button>
+              </div>
             </div>
           )}
 
