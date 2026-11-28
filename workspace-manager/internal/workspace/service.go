@@ -108,6 +108,17 @@ func (s *WorkspaceService) StartWorkspace(
 		return fmt.Errorf("error starting workspace: create service: %w", err)
 	}
 
+	// The workspace may have been deleted while this start ran. DeleteWorkspace
+	// deletes the PVC first, so if what we created could have been missed by
+	// its later steps, the PVC is gone or terminating by now: remove it again.
+	if _, err := s.livePVC(ctx, workspaceID); err != nil {
+		if apierrors.IsNotFound(err) {
+			_ = s.k8s.DeleteDeployment(ctx, s.namespace, workspaceID)
+			_ = s.k8s.DeleteService(ctx, s.namespace, workspaceID)
+		}
+		return fmt.Errorf("error starting workspace: %w", err)
+	}
+
 	return nil
 }
 
@@ -157,25 +168,27 @@ func (s *WorkspaceService) StopWorkspace(
 	return nil
 }
 
-// DeleteWorkspace removes the Deployment, the Service and the PVC (with the
-// files). Parts that are already gone are skipped, so it also cleans up after
+// DeleteWorkspace removes the PVC (with the files), the Deployment and the
+// Service. Parts that are already gone are skipped, so it also cleans up after
 // a half-finished create.
 func (s *WorkspaceService) DeleteWorkspace(
 	ctx context.Context,
 	workspaceID string,
 ) error {
-	// The Deployment goes first, so no pod keeps using the volume.
-	err := s.k8s.DeleteDeployment(ctx, s.namespace, workspaceID)
+	// The PVC goes first: Kubernetes keeps it (Terminating) until its pods are
+	// gone, and a start that overlaps this delete sees the deletion and backs off
+	// instead of building a new environment on it (see StartWorkspace).
+	err := s.k8s.DeletePVC(ctx, s.namespace, pvcName(workspaceID))
+	if err != nil && !apierrors.IsNotFound(err) {
+		return fmt.Errorf("Error deleting PVC: %w", err)
+	}
+	err = s.k8s.DeleteDeployment(ctx, s.namespace, workspaceID)
 	if err != nil && !apierrors.IsNotFound(err) {
 		return fmt.Errorf("Error deleting deployment: %w", err)
 	}
 	err = s.k8s.DeleteService(ctx, s.namespace, workspaceID)
 	if err != nil && !apierrors.IsNotFound(err) {
 		return fmt.Errorf("Error deleting service: %w", err)
-	}
-	err = s.k8s.DeletePVC(ctx, s.namespace, pvcName(workspaceID))
-	if err != nil && !apierrors.IsNotFound(err) {
-		return fmt.Errorf("Error deleting PVC: %w", err)
 	}
 
 	return nil

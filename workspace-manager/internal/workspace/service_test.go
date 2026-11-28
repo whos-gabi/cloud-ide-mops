@@ -14,6 +14,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/kubernetes/fake"
 	k8stesting "k8s.io/client-go/testing"
 )
@@ -478,4 +479,54 @@ func TestNothingIsBuiltOnAPVCThatIsBeingDeleted(t *testing.T) {
 	if _, err := service.GetWorkspaceStatus(ctx, "ws-1"); !apierrors.IsNotFound(err) {
 		t.Fatalf("expected status to be not found, got %v", err)
 	}
+}
+
+func TestStartBacksOffWhenTheWorkspaceIsDeletedMeanwhile(t *testing.T) {
+	service, clientset := newFakeKubernetesService(t)
+	ctx := context.Background()
+	createTestWorkspace(t, service)
+	if err := service.DeleteEnvironment(ctx, "ws-1"); err != nil {
+		t.Fatalf("delete environment: %v", err)
+	}
+	// The project is deleted while the start runs: its PVC disappears right after
+	// the start creates the Service.
+	clientset.PrependReactor("create", "services", func(action k8stesting.Action) (bool, runtime.Object, error) {
+		_ = clientset.Tracker().Delete(corev1Resource("persistentvolumeclaims"), "cloud-ide", "ws-1-pvc")
+		return false, nil, nil
+	})
+
+	err := service.StartWorkspace(ctx, "ws-1")
+
+	if !apierrors.IsNotFound(err) {
+		t.Fatalf("expected a not-found error, got %v", err)
+	}
+	if _, err := clientset.AppsV1().Deployments("cloud-ide").Get(ctx, "ws-1", metav1.GetOptions{}); !apierrors.IsNotFound(err) {
+		t.Fatalf("the deployment must be removed again, got %v", err)
+	}
+	if _, err := clientset.CoreV1().Services("cloud-ide").Get(ctx, "ws-1", metav1.GetOptions{}); !apierrors.IsNotFound(err) {
+		t.Fatalf("the service must be removed again, got %v", err)
+	}
+}
+
+func TestDeleteWorkspaceDeletesThePVCFirst(t *testing.T) {
+	service, clientset := newFakeKubernetesService(t)
+	ctx := context.Background()
+	createTestWorkspace(t, service)
+	var order []string
+	clientset.PrependReactor("delete", "*", func(action k8stesting.Action) (bool, runtime.Object, error) {
+		order = append(order, action.GetResource().Resource)
+		return false, nil, nil
+	})
+
+	if err := service.DeleteWorkspace(ctx, "ws-1"); err != nil {
+		t.Fatalf("delete workspace: %v", err)
+	}
+
+	if len(order) == 0 || order[0] != "persistentvolumeclaims" {
+		t.Fatalf("expected the PVC to be deleted first, got %v", order)
+	}
+}
+
+func corev1Resource(resource string) schema.GroupVersionResource {
+	return schema.GroupVersionResource{Version: "v1", Resource: resource}
 }

@@ -179,7 +179,7 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		status = http.StatusServiceUnavailable
 	case apierrors.IsNotFound(err):
 		status = http.StatusNotFound
-	case apierrors.IsAlreadyExists(err):
+	case apierrors.IsAlreadyExists(err), apierrors.IsConflict(err):
 		status = http.StatusConflict
 	case apierrors.IsInvalid(err):
 		status = http.StatusBadRequest
