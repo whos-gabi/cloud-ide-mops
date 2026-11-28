@@ -1,6 +1,11 @@
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { ApiError } from '../api/client'
+import { projectsApi } from '../api/projects.api'
 import type { ProjectsStatus } from '../hooks/useProjects'
-import { findLanguage, type Project } from '../types/project'
+import { PROJECT_NAME_MAX_LENGTH, findLanguage, type Project } from '../types/project'
+import { ConfirmDialog } from './ConfirmDialog'
+import { PencilIcon, TrashIcon } from './icons'
 
 interface ProjectListProps {
   projects: Project[]
@@ -10,6 +15,8 @@ interface ProjectListProps {
   onRetry: () => void
   // Lista goală are un buton care duce la formularul de creare.
   onCreateClick: () => void
+  onRenamed: (project: Project) => void
+  onDeleted: (projectId: string) => void
 }
 
 const dateTimeFormat = new Intl.DateTimeFormat('ro-RO', {
@@ -22,6 +29,9 @@ function formatDateTime(iso: string) {
   return Number.isNaN(date.getTime()) ? iso : dateTimeFormat.format(date)
 }
 
+const errorMessage = (err: unknown) =>
+  err instanceof ApiError ? err.message : 'Nu s-a putut contacta serverul.'
+
 export function ProjectList({
   projects,
   status,
@@ -29,7 +39,40 @@ export function ProjectList({
   recentId,
   onRetry,
   onCreateClick,
+  onRenamed,
+  onDeleted,
 }: ProjectListProps) {
+  const [renamingId, setRenamingId] = useState<string | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<Project | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+
+  const cancelDelete = () => {
+    setPendingDelete(null)
+    setDeleteError(null)
+  }
+
+  const confirmDelete = async () => {
+    if (!pendingDelete || deleting) return
+    setDeleting(true)
+    setDeleteError(null)
+    try {
+      await projectsApi.remove(pendingDelete.id)
+      onDeleted(pendingDelete.id)
+      setPendingDelete(null)
+    } catch (err) {
+      // Proiectul a dispărut deja (ex. șters din alt tab): îl scoatem și din listă.
+      if (err instanceof ApiError && err.status === 404) {
+        onDeleted(pendingDelete.id)
+        setPendingDelete(null)
+      } else {
+        setDeleteError(errorMessage(err))
+      }
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   return (
     <section className="card" aria-labelledby="projects-title">
       <div className="card-header">
@@ -67,30 +110,174 @@ export function ProjectList({
 
       {projects.length > 0 && (
         <ul className="project-list">
-          {projects.map((project) => {
-            const language = findLanguage(project.language)
-            return (
+          {projects.map((project) =>
+            project.id === renamingId ? (
               <li key={project.id}>
-                <Link
-                  to={`/projects/${encodeURIComponent(project.id)}`}
-                  className={`project-row${project.id === recentId ? ' is-new' : ''}`}
-                >
-                  <div className="project-info">
-                    <span className="project-name">{project.name}</span>
-                    <span className="project-meta">
-                      Modificat{' '}
-                      <time dateTime={project.updatedAt}>{formatDateTime(project.updatedAt)}</time>
-                    </span>
-                  </div>
-                  <span className="lang-badge" data-language={project.language}>
-                    {language?.label ?? project.language}
-                  </span>
-                </Link>
+                <RenameForm
+                  project={project}
+                  onDone={(renamed) => {
+                    setRenamingId(null)
+                    if (renamed) onRenamed(renamed)
+                  }}
+                />
               </li>
-            )
-          })}
+            ) : (
+              <li key={project.id} className="project-item">
+                <ProjectRow project={project} isNew={project.id === recentId} />
+                <div className="project-actions">
+                  <button
+                    type="button"
+                    className="icon-action"
+                    aria-label={`Redenumește proiectul ${project.name}`}
+                    title="Redenumește"
+                    onClick={() => setRenamingId(project.id)}
+                  >
+                    <PencilIcon />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-action is-danger"
+                    aria-label={`Șterge proiectul ${project.name}`}
+                    title="Șterge"
+                    onClick={() => setPendingDelete(project)}
+                  >
+                    <TrashIcon />
+                  </button>
+                </div>
+              </li>
+            ),
+          )}
         </ul>
       )}
+
+      {pendingDelete && (
+        <ConfirmDialog
+          title={<>Ștergi proiectul „{pendingDelete.name}”?</>}
+          message={
+            <p>
+              Se șterg și toate fișierele lui și mediul de lucru. Acțiunea nu poate fi anulată.
+            </p>
+          }
+          confirmLabel="Șterge proiectul"
+          busyLabel="Se șterge…"
+          busy={deleting}
+          error={deleteError}
+          onConfirm={() => void confirmDelete()}
+          onCancel={cancelDelete}
+        />
+      )}
     </section>
+  )
+}
+
+function ProjectRow({ project, isNew }: { project: Project; isNew: boolean }) {
+  const language = findLanguage(project.language)
+  return (
+    <Link
+      to={`/projects/${encodeURIComponent(project.id)}`}
+      className={`project-row${isNew ? ' is-new' : ''}`}
+    >
+      <div className="project-info">
+        <span className="project-name">{project.name}</span>
+        <span className="project-meta">
+          Modificat <time dateTime={project.updatedAt}>{formatDateTime(project.updatedAt)}</time>
+        </span>
+      </div>
+      <span className="lang-badge" data-language={project.language}>
+        {language?.label ?? project.language}
+      </span>
+    </Link>
+  )
+}
+
+// Redenumire pe loc: Enter salvează, Esc renunță.
+function RenameForm({
+  project,
+  onDone,
+}: {
+  project: Project
+  onDone: (renamed: Project | null) => void
+}) {
+  const [name, setName] = useState(project.name)
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const errorId = `rename-${project.id}-error`
+
+  useEffect(() => {
+    inputRef.current?.select()
+  }, [])
+
+  useEffect(() => {
+    if (error) inputRef.current?.focus()
+  }, [error])
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (saving) return
+
+    const trimmed = name.trim()
+    if (!trimmed) {
+      setError('Introdu numele proiectului.')
+      return
+    }
+    if (trimmed === project.name) {
+      onDone(null)
+      return
+    }
+
+    setSaving(true)
+    setError(null)
+    try {
+      const { project: renamed } = await projectsApi.rename(project.id, trimmed)
+      onDone(renamed)
+    } catch (err) {
+      setError(err instanceof ApiError ? (err.fields?.name ?? err.message) : errorMessage(err))
+      setSaving(false)
+    }
+  }
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Escape' && !saving) {
+      e.preventDefault()
+      onDone(null)
+    }
+  }
+
+  return (
+    <form className="rename-form" onSubmit={handleSubmit} noValidate aria-busy={saving}>
+      <label htmlFor={`rename-${project.id}`} className="sr-only">
+        Numele nou pentru proiectul {project.name}
+      </label>
+      <div className="rename-row">
+        <input
+          ref={inputRef}
+          id={`rename-${project.id}`}
+          type="text"
+          autoComplete="off"
+          maxLength={PROJECT_NAME_MAX_LENGTH}
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value)
+            if (error) setError(null)
+          }}
+          onKeyDown={handleKeyDown}
+          disabled={saving}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+        />
+        <button type="submit" className="btn-primary rename-save" disabled={saving}>
+          {saving ? 'Se salvează…' : 'Salvează'}
+        </button>
+        <button type="button" className="btn-secondary" onClick={() => onDone(null)} disabled={saving}>
+          Anulează
+        </button>
+      </div>
+      {error && (
+        <p id={errorId} className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
   )
 }

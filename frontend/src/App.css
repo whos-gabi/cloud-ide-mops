@@ -486,6 +486,120 @@ body {
   animation: project-in 0.35s ease-out;
 }
 
+/* US06: rândul proiectului și butoanele de lângă el (redenumire, ștergere). */
+.project-item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.project-item .project-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.project-actions {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.icon-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.icon-action:hover {
+  color: var(--text-primary);
+  background: var(--bg-subtle);
+}
+
+.icon-action.is-danger:hover {
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.12);
+}
+
+.icon-action:focus-visible {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3);
+}
+
+.rename-form {
+  background: var(--bg-input);
+  border: 1px solid var(--border-focus);
+  border-radius: 8px;
+  padding: 0.55rem;
+}
+
+.rename-row {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.rename-row input {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-primary);
+  padding: 0.45rem 0.6rem;
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.rename-row input:focus {
+  outline: none;
+  border-color: var(--border-focus);
+}
+
+.rename-row .btn-primary.rename-save {
+  width: auto;
+  margin-top: 0;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.825rem;
+}
+
+.rename-row .btn-secondary {
+  padding: 0.45rem 0.75rem;
+  font-size: 0.825rem;
+}
+
+.rename-form .field-error {
+  margin-top: 0.4rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 480px) {
+  .rename-row {
+    flex-wrap: wrap;
+  }
+
+  .rename-row input {
+    flex-basis: 100%;
+  }
+}
+
 @keyframes project-in {
   from {
     opacity: 0;

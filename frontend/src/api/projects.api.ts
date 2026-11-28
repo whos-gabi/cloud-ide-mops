@@ -14,4 +14,15 @@ export const projectsApi = {
       method: 'POST',
       body: JSON.stringify(input),
     }),
+
+  // US06: aceleași reguli pentru nume ca la creare.
+  rename: (projectId: string, name: string) =>
+    apiRequest<{ project: Project }>(`/projects/${encodeURIComponent(projectId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ name }),
+    }),
+
+  // Șterge proiectul, fișierele și mediul lui de lucru.
+  remove: (projectId: string) =>
+    apiRequest<void>(`/projects/${encodeURIComponent(projectId)}`, { method: 'DELETE' }),
 }
