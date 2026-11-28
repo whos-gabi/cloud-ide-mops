@@ -85,9 +85,11 @@ Erorile au forma `{ error, code, fields? }`: `error` e mesajul pentru utilizator
 | `POST /api/auth/login` | [US02](backend/docs/us02-autentificare.md) | `{ email, password }` | `200 { user }` + cookie `sid` · `400 VALIDATION_ERROR` · `401 INVALID_CREDENTIALS` |
 | `GET /api/auth/me` | [US02](backend/docs/us02-autentificare.md) | – | `200 { user }` · `401 UNAUTHENTICATED` |
 | `POST /api/auth/logout` | [US03](backend/docs/us03-deconectare.md) | – | `204` (și fără sesiune) |
-| `GET /api/projects` | US04 | – | `200 { projects }`, ale utilizatorului, cele modificate recent primele |
+| `GET /api/projects` | US04, US05 | – | `200 { projects }`, ale utilizatorului, cele modificate recent primele |
 | `POST /api/projects` | US04 | `{ name, language }` | `201 { project }` · `400 VALIDATION_ERROR` · `409 PROJECT_NAME_TAKEN` · `409 PROJECT_LIMIT_REACHED` · `503 WORKSPACE_UNAVAILABLE` |
 | `GET /api/projects/:projectId` | US08 | – | `200 { project }` · `404 PROJECT_NOT_FOUND` |
+| `PATCH /api/projects/:projectId` | US06 | `{ name }` | `200 { project }`; aceleași reguli pentru nume ca la creare · `400 VALIDATION_ERROR` · `404 PROJECT_NOT_FOUND` · `409 PROJECT_NAME_TAKEN` |
+| `DELETE /api/projects/:projectId` | US06 | – | `204`; se șterg și fișierele și mediul de lucru · `404 PROJECT_NOT_FOUND` · `503 WORKSPACE_UNAVAILABLE` (proiectul rămâne, se poate încerca din nou) |
 | `GET /api/projects/:projectId/files?path=` | US08 | – | `200 { path, entries }`, un singur nivel, directoarele primele · `400 VALIDATION_ERROR` · `404 PATH_NOT_FOUND` · `503 WORKSPACE_UNAVAILABLE` |
 | `POST /api/projects/:projectId/files` | US08 | `{ parent, name, type }` | `201 { entry }` · `400 VALIDATION_ERROR` · `400 INVALID_PATH` · `404 PATH_NOT_FOUND` · `409 NAME_TAKEN` · `503` |
 | `DELETE /api/projects/:projectId/files?path=&type=` | US08 | – | `204`; un director se șterge cu tot conținutul · `400 VALIDATION_ERROR` · `400 INVALID_PATH` · `404 PATH_NOT_FOUND` · `503` |
