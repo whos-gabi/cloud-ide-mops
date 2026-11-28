@@ -10,7 +10,7 @@ import { projectRepository, type NewProject } from '../repositories/project.repo
 import type { CreateProjectInput, RenameProjectInput } from '../validators/project.validator.js'
 import { STARTER_FILES } from './starter-files.js'
 
-const NAME_TAKEN = 'Ai deja un proiect cu acest nume.'
+const NAME_TAKEN = 'You already have a project with this name.'
 // Advisory lock class for "one project creation at a time per user".
 const PROJECT_LOCK_CLASS = 7_231_002
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -24,7 +24,7 @@ export class ProjectService {
   // user's, so IDs of other people's projects can't be probed.
   async getOwned(userId: string, projectId: string): Promise<Project> {
     const project = UUID.test(projectId) ? await projectRepository.findOwned(projectId, userId) : null
-    if (!project) throw new HttpError(404, 'PROJECT_NOT_FOUND', 'Proiectul nu există.')
+    if (!project) throw new HttpError(404, 'PROJECT_NOT_FOUND', 'Project not found.')
     return project
   }
 
@@ -47,7 +47,7 @@ export class ProjectService {
       throw new HttpError(
         503,
         'WORKSPACE_UNAVAILABLE',
-        'Nu am putut pregăti mediul de lucru al proiectului. Încearcă din nou.',
+        'Could not set up the project’s environment. Try again.',
       )
     }
     return project
@@ -79,7 +79,7 @@ export class ProjectService {
       throw new HttpError(
         503,
         'WORKSPACE_UNAVAILABLE',
-        'Nu am putut șterge mediul de lucru al proiectului. Încearcă din nou.',
+        'Could not delete the project’s environment. Try again.',
       )
     }
     await projectRepository.delete(project.id)
@@ -93,7 +93,7 @@ export class ProjectService {
       return await runInTransaction(async (manager) => {
         await manager.query('SELECT pg_advisory_xact_lock($1, hashtext($2))', [PROJECT_LOCK_CLASS, data.userId])
         if ((await projectRepository.countByUser(data.userId, manager)) >= maxPerUser) {
-          throw new HttpError(409, 'PROJECT_LIMIT_REACHED', `Poți avea cel mult ${maxPerUser} proiecte.`)
+          throw new HttpError(409, 'PROJECT_LIMIT_REACHED', `You can have at most ${maxPerUser} projects.`)
         }
         return projectRepository.create(data, manager)
       })

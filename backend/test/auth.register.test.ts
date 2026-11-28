@@ -60,7 +60,7 @@ describe('POST /api/auth/register', () => {
     const res = await register({ email: email.toUpperCase(), password: 'alta-parola' })
     assert.equal(res.status, 409)
     assert.deepEqual(await res.json(), {
-      error: 'Există deja un cont cu acest email.',
+      error: 'An account with this email already exists.',
       code: 'EMAIL_TAKEN',
     })
   })
@@ -71,7 +71,7 @@ describe('POST /api/auth/register', () => {
     assert.equal(res.status, 400)
     const body = await res.json()
     assert.equal(body.code, 'VALIDATION_ERROR')
-    assert.equal(body.fields.password, 'Parola trebuie să aibă cel puțin 8 caractere.')
+    assert.equal(body.fields.password, 'Password must be at least 8 characters.')
     assert.equal(await users().findOneBy({ email }), null)
   })
 
@@ -89,7 +89,7 @@ describe('POST /api/auth/register', () => {
   it('rejects an invalid email', async () => {
     const res = await register({ email: 'not-an-email', password: 'parola-buna' })
     assert.equal(res.status, 400)
-    assert.equal((await res.json()).fields.email, 'Adresa de email nu este validă.')
+    assert.equal((await res.json()).fields.email, 'Invalid email address.')
   })
 
   it('requires both email and password', async () => {

@@ -6,7 +6,7 @@ export class ApiError extends Error {
   fields?: Record<string, string>
 
   constructor(status: number, payload: ApiErrorPayload | null) {
-    super(payload?.message || payload?.error || 'A apărut o eroare neașteptată.')
+    super(payload?.message || payload?.error || 'Something went wrong.')
     this.status = status
     this.code = payload?.code
     this.fields = payload?.fields

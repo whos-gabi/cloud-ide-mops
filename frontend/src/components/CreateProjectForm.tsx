@@ -59,8 +59,8 @@ export function CreateProjectForm({ onCreated }: CreateProjectFormProps) {
     const trimmedName = name.trim()
     if (!trimmedName || !language) {
       showFieldErrors({
-        name: trimmedName ? undefined : 'Introdu numele proiectului.',
-        language: language ? undefined : 'Alege limbajul proiectului.',
+        name: trimmedName ? undefined : 'Enter a project name.',
+        language: language ? undefined : 'Choose a language.',
       })
       return
     }
@@ -73,7 +73,7 @@ export function CreateProjectForm({ onCreated }: CreateProjectFormProps) {
       onCreated(project)
       setName('')
       setLanguage(null)
-      setNotice(`Proiectul „${project.name}” a fost creat.`)
+      setNotice(`Project "${project.name}" created.`)
     } catch (err) {
       if (err instanceof ApiError) {
         const serverErrors: FieldErrors = {
@@ -88,7 +88,7 @@ export function CreateProjectForm({ onCreated }: CreateProjectFormProps) {
           setError(err.message)
         }
       } else {
-        setError('Nu s-a putut contacta serverul.')
+        setError('Could not reach the server.')
       }
     } finally {
       setSubmitting(false)
@@ -114,10 +114,10 @@ export function CreateProjectForm({ onCreated }: CreateProjectFormProps) {
       <div className="card-header">
         <div>
           <h2 id="new-project-title" className="card-title">
-            Proiect nou
+            New project
           </h2>
           <p className="card-subtitle">
-            Alege un nume și limbajul. Îți pregătim mediul de lucru și fișierul de pornire.
+            Pick a name and a language. We'll set up the environment and a starter file.
           </p>
         </div>
       </div>
@@ -132,7 +132,7 @@ export function CreateProjectForm({ onCreated }: CreateProjectFormProps) {
       <form className="form" onSubmit={handleSubmit} noValidate aria-busy={submitting}>
         <div className="field">
           <div className="field-label-row">
-            <label htmlFor={PROJECT_NAME_INPUT_ID}>Nume proiect</label>
+            <label htmlFor={PROJECT_NAME_INPUT_ID}>Project name</label>
             <span className="field-counter">
               {name.length}/{PROJECT_NAME_MAX_LENGTH}
             </span>
@@ -142,7 +142,7 @@ export function CreateProjectForm({ onCreated }: CreateProjectFormProps) {
             id={PROJECT_NAME_INPUT_ID}
             type="text"
             autoComplete="off"
-            placeholder="ex. Algoritmi – tema 1"
+            placeholder="e.g. Algorithms – homework 1"
             maxLength={PROJECT_NAME_MAX_LENGTH}
             value={name}
             onChange={(e) => handleNameChange(e.target.value)}
@@ -163,7 +163,7 @@ export function CreateProjectForm({ onCreated }: CreateProjectFormProps) {
           className={`lang-group${fieldErrors.language ? ' has-error' : ''}`}
           aria-describedby={fieldErrors.language ? 'project-language-error' : undefined}
         >
-          <legend>Limbaj</legend>
+          <legend>Language</legend>
           <div className="lang-grid">
             {LANGUAGES.map((option) => (
               <label key={option.value} className="lang-option">
@@ -190,7 +190,7 @@ export function CreateProjectForm({ onCreated }: CreateProjectFormProps) {
         </fieldset>
 
         <button type="submit" className="btn-primary" disabled={submitting}>
-          {submitting ? 'Se pregătește mediul de lucru…' : 'Creează proiectul'}
+          {submitting ? 'Setting up the environment…' : 'Create project'}
         </button>
       </form>
 
@@ -199,8 +199,8 @@ export function CreateProjectForm({ onCreated }: CreateProjectFormProps) {
           <p className="progress-note">
             <span className="spinner" aria-hidden="true" />
             <span>
-              Pornim mediul proiectului și creăm fișierul{' '}
-              <code>{starterFile}</code>. Poate dura câteva secunde.
+              Starting the environment and creating{' '}
+              <code>{starterFile}</code>. This can take a few seconds.
             </span>
           </p>
         )}

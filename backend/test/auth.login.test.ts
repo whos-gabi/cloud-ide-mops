@@ -44,7 +44,7 @@ describe('POST /api/auth/login', () => {
   })
 
   describe('with wrong credentials', () => {
-    const INVALID = { error: 'Email sau parolă greșită.', code: 'INVALID_CREDENTIALS' }
+    const INVALID = { error: 'Wrong email or password.', code: 'INVALID_CREDENTIALS' }
 
     it('rejects a wrong password without saying which field is wrong', async () => {
       const email = await createAccount()
@@ -118,15 +118,15 @@ describe('POST /api/auth/login', () => {
     const res = await login({})
     assert.equal(res.status, 400)
     assert.deepEqual((await res.json()).fields, {
-      email: 'Introdu adresa de email.',
-      password: 'Introdu parola.',
+      email: 'Enter your email.',
+      password: 'Enter your password.',
     })
   })
 })
 
 // Protected routes answer 401, and the frontend sends the user to the login page.
 describe('GET /api/auth/me (protected)', () => {
-  const UNAUTHENTICATED = { error: 'Trebuie să te autentifici.', code: 'UNAUTHENTICATED' }
+  const UNAUTHENTICATED = { error: 'You need to sign in.', code: 'UNAUTHENTICATED' }
   const me = (token?: string) =>
     fetch(`${server.url}/api/auth/me`, { headers: token ? { Cookie: `sid=${token}` } : {} })
 

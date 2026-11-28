@@ -11,11 +11,11 @@ import { getSetCookie, startServer, type TestServer } from './helpers/server.js'
 const PASSWORD = 'parola-buna'
 const TOKEN = 'test-workspace-manager-token'
 const TAKEN = {
-  error: 'Ai deja un proiect cu acest nume.',
+  error: 'You already have a project with this name.',
   code: 'PROJECT_NAME_TAKEN',
-  fields: { name: 'Ai deja un proiect cu acest nume.' },
+  fields: { name: 'You already have a project with this name.' },
 }
-const NOT_FOUND = { error: 'Proiectul nu există.', code: 'PROJECT_NOT_FOUND' }
+const NOT_FOUND = { error: 'Project not found.', code: 'PROJECT_NOT_FOUND' }
 
 let server: TestServer
 let workspaces: FakeWorkspaceManager
@@ -138,10 +138,10 @@ describe('PATCH /api/projects/:projectId', () => {
   })
 
   const invalid: { body: unknown; message: string }[] = [
-    { body: {}, message: 'Introdu numele proiectului.' },
-    { body: { name: '   ' }, message: 'Introdu numele proiectului.' },
-    { body: { name: 'a'.repeat(101) }, message: 'Numele poate avea cel mult 100 de caractere.' },
-    { body: { name: 'Tem​ă' }, message: 'Numele nu poate conține caractere de control sau invizibile.' },
+    { body: {}, message: 'Enter a project name.' },
+    { body: { name: '   ' }, message: 'Enter a project name.' },
+    { body: { name: 'a'.repeat(101) }, message: 'The name can be at most 100 characters.' },
+    { body: { name: 'Tem​ă' }, message: 'The name cannot contain control or invisible characters.' },
   ]
   for (const { body, message } of invalid) {
     it(`refuses ${JSON.stringify(body).slice(0, 40)} like at creation`, async () => {

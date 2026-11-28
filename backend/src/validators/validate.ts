@@ -11,5 +11,5 @@ export function validate<T extends z.ZodType>(schema: T, data: unknown): z.outpu
     const field = issue.path.join('.')
     if (field && !fields[field]) fields[field] = issue.message
   }
-  throw new HttpError(400, 'VALIDATION_ERROR', 'Datele trimise nu sunt valide.', fields)
+  throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid data.', fields)
 }

@@ -48,7 +48,7 @@ export async function saveFileContent(req: Request, res: Response): Promise<void
   const project = await ownedProject(req)
   const { path } = validate(fileContentQuerySchema, req.query)
   if (typeof req.body !== 'string') {
-    throw new HttpError(415, 'TEXT_BODY_REQUIRED', 'Conținutul fișierului trebuie trimis ca text.')
+    throw new HttpError(415, 'TEXT_BODY_REQUIRED', 'File content must be sent as text.')
   }
   await fileService.save(project, path, req.body)
   res.status(204).end()
@@ -58,7 +58,7 @@ export async function saveFileContent(req: Request, res: Response): Promise<void
 // the same 413 FILE_TOO_LARGE as opening a file that is too big.
 export const fileTooLarge: ErrorRequestHandler = (err, _req, _res, next) => {
   if (err?.type === 'entity.too.large') {
-    next(new HttpError(413, 'FILE_TOO_LARGE', 'Fișierul este prea mare pentru editor.'))
+    next(new HttpError(413, 'FILE_TOO_LARGE', 'The file is too large for the editor.'))
     return
   }
   next(err)

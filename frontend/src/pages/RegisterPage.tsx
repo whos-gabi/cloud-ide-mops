@@ -27,12 +27,12 @@ export function RegisterPage() {
     setFieldErrors({})
 
     if (password.length < 8) {
-      setFieldErrors({ password: 'Parola trebuie să conțină cel puțin 8 caractere.' })
+      setFieldErrors({ password: 'Password must be at least 8 characters.' })
       return
     }
 
     if (password !== confirmPassword) {
-      setFieldErrors({ confirmPassword: 'Parolele nu coincid.' })
+      setFieldErrors({ confirmPassword: 'Passwords do not match.' })
       return
     }
 
@@ -45,13 +45,13 @@ export function RegisterPage() {
         replace: true,
         state: {
           registeredEmail: normalizedEmail,
-          notice: 'Cont creat cu succes. Te poți autentifica acum.',
+          notice: 'Account created. You can sign in now.',
         },
       })
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.code === 'EMAIL_TAKEN' || err.status === 409) {
-          setFieldErrors({ email: 'Există deja un cont cu acest email.' })
+          setFieldErrors({ email: 'An account with this email already exists.' })
         } else if (err.fields && Object.keys(err.fields).length > 0) {
           setFieldErrors({
             email: err.fields.email,
@@ -61,7 +61,7 @@ export function RegisterPage() {
           setError(err.message)
         }
       } else {
-        setError('Nu s-a putut contacta serverul.')
+        setError('Could not reach the server.')
       }
     } finally {
       setSubmitting(false)
@@ -73,27 +73,27 @@ export function RegisterPage() {
       <header className="brand">
         <span className="brand-badge">&lt;/&gt; Workspace</span>
         <h1>Cloud IDE</h1>
-        <p className="tagline">Creează un cont nou pentru a începe să lucrezi în cloud.</p>
+        <p className="tagline">Create an account to start coding in the cloud.</p>
       </header>
 
       <main className="card">
         <div className="tabs">
           <Link to="/login" className="tab">
-            Autentificare
+            Sign in
           </Link>
-          <span className="tab active">Cont nou</span>
+          <span className="tab active">Sign up</span>
         </div>
 
         {error && <div className="alert err">{error}</div>}
 
         <form className="form" onSubmit={handleSubmit}>
           <div className="field">
-            <label htmlFor="email">Adresă de email</label>
+            <label htmlFor="email">Email</label>
             <input
               id="email"
               type="email"
               autoComplete="email"
-              placeholder="nume@exemplu.ro"
+              placeholder="name@example.com"
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value)
@@ -107,12 +107,12 @@ export function RegisterPage() {
           </div>
 
           <div className="field">
-            <label htmlFor="password">Parolă</label>
+            <label htmlFor="password">Password</label>
             <input
               id="password"
               type="password"
               autoComplete="new-password"
-              placeholder="Minim 8 caractere"
+              placeholder="At least 8 characters"
               minLength={8}
               value={password}
               onChange={(e) => {
@@ -127,12 +127,12 @@ export function RegisterPage() {
           </div>
 
           <div className="field">
-            <label htmlFor="confirmPassword">Confirmă parola</label>
+            <label htmlFor="confirmPassword">Confirm password</label>
             <input
               id="confirmPassword"
               type="password"
               autoComplete="new-password"
-              placeholder="Repetă parola"
+              placeholder="Repeat the password"
               minLength={8}
               value={confirmPassword}
               onChange={(e) => {
@@ -151,7 +151,7 @@ export function RegisterPage() {
           </div>
 
           <button type="submit" className="btn-primary" disabled={submitting}>
-            {submitting ? 'Se creează contul...' : 'Creează cont'}
+            {submitting ? 'Creating account…' : 'Create account'}
           </button>
         </form>
       </main>

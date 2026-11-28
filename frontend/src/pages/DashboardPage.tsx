@@ -22,7 +22,7 @@ export function DashboardPage() {
     <div className="layout layout-wide">
       <header className="brand">
         <h1>Cloud IDE</h1>
-        <p className="tagline">Bine ai revenit în spațiul tău de lucru.</p>
+        <p className="tagline">Welcome back to your workspace.</p>
       </header>
 
       <main className="card">
@@ -30,21 +30,21 @@ export function DashboardPage() {
           <div className="avatar">{user.email.slice(0, 2)}</div>
           <div>
             <div className="profile-title">{user.email}</div>
-            <div className="profile-subtitle">● Sesiune activă</div>
+            <div className="profile-subtitle">● Signed in</div>
           </div>
         </div>
 
         <div className="meta-list">
           <div className="meta-item">
-            <span className="meta-label">ID Utilizator</span>
+            <span className="meta-label">User ID</span>
             <span className="meta-value">
               {user.id.slice(0, 8)}...{user.id.slice(-4)}
             </span>
           </div>
           <div className="meta-item">
-            <span className="meta-label">Membru din</span>
+            <span className="meta-label">Member since</span>
             <span className="meta-value">
-              {new Date(user.createdAt).toLocaleDateString('ro-RO')}
+              {new Date(user.createdAt).toLocaleDateString('en-GB')}
             </span>
           </div>
         </div>

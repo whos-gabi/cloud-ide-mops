@@ -18,7 +18,7 @@ export class AuthService {
       return await userRepository.create({ email, passwordHash })
     } catch (err) {
       if (isUniqueViolation(err, 'UQ_users_email')) {
-        throw new HttpError(409, 'EMAIL_TAKEN', 'Există deja un cont cu acest email.')
+        throw new HttpError(409, 'EMAIL_TAKEN', 'An account with this email already exists.')
       }
       throw err
     }
@@ -29,7 +29,7 @@ export class AuthService {
     const user = await userRepository.findByEmailWithPassword(email)
     const valid = await verifyPassword(password, user?.passwordHash ?? (await getDummyHash()))
     if (!user || !valid) {
-      throw new HttpError(401, 'INVALID_CREDENTIALS', 'Email sau parolă greșită.')
+      throw new HttpError(401, 'INVALID_CREDENTIALS', 'Wrong email or password.')
     }
     return { user, session: await sessionService.start(user.id) }
   }

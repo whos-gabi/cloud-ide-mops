@@ -9,17 +9,17 @@ export interface StarterFile {
 export const STARTER_FILES: Record<Language, StarterFile> = {
   python: {
     path: 'main.py',
-    content: 'print("Salut, lume!")\n',
+    content: 'print("Hello, world!")\n',
   },
   javascript: {
     path: 'index.js',
-    content: "console.log('Salut, lume!')\n",
+    content: "console.log('Hello, world!')\n",
   },
   java: {
     path: 'Main.java',
     content: `public class Main {
     public static void main(String[] args) {
-        System.out.println("Salut, lume!");
+        System.out.println("Hello, world!");
     }
 }
 `,
@@ -29,7 +29,7 @@ export const STARTER_FILES: Record<Language, StarterFile> = {
     content: `#include <iostream>
 
 int main() {
-    std::cout << "Salut, lume!" << std::endl;
+    std::cout << "Hello, world!" << std::endl;
     return 0;
 }
 `,

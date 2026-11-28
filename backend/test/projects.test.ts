@@ -121,15 +121,15 @@ describe('POST /api/projects', () => {
 
   describe('validation', () => {
     const cases: { body: unknown; field: string; message: string }[] = [
-      { body: { language: 'python' }, field: 'name', message: 'Introdu numele proiectului.' },
-      { body: { name: '   ', language: 'python' }, field: 'name', message: 'Introdu numele proiectului.' },
-      { body: { name: 'a'.repeat(101), language: 'python' }, field: 'name', message: 'Numele poate avea cel mult 100 de caractere.' },
-      { body: { name: 'linia1\nlinia2', language: 'python' }, field: 'name', message: 'Numele nu poate conține caractere de control sau invizibile.' },
-      { body: { name: 'Tem\u200Bă', language: 'python' }, field: 'name', message: 'Numele nu poate conține caractere de control sau invizibile.' },
-      { body: { name: 'abc\u202Edcba', language: 'python' }, field: 'name', message: 'Numele nu poate conține caractere de control sau invizibile.' },
-      { body: { name: 'x' }, field: 'language', message: 'Alege limbajul: Python, JavaScript, Java sau C++.' },
-      { body: { name: 'x', language: 'rust' }, field: 'language', message: 'Alege limbajul: Python, JavaScript, Java sau C++.' },
-      { body: { name: 'x', language: 'Python' }, field: 'language', message: 'Alege limbajul: Python, JavaScript, Java sau C++.' },
+      { body: { language: 'python' }, field: 'name', message: 'Enter a project name.' },
+      { body: { name: '   ', language: 'python' }, field: 'name', message: 'Enter a project name.' },
+      { body: { name: 'a'.repeat(101), language: 'python' }, field: 'name', message: 'The name can be at most 100 characters.' },
+      { body: { name: 'linia1\nlinia2', language: 'python' }, field: 'name', message: 'The name cannot contain control or invisible characters.' },
+      { body: { name: 'Tem\u200Bă', language: 'python' }, field: 'name', message: 'The name cannot contain control or invisible characters.' },
+      { body: { name: 'abc\u202Edcba', language: 'python' }, field: 'name', message: 'The name cannot contain control or invisible characters.' },
+      { body: { name: 'x' }, field: 'language', message: 'Choose a language: Python, JavaScript, Java or C++.' },
+      { body: { name: 'x', language: 'rust' }, field: 'language', message: 'Choose a language: Python, JavaScript, Java or C++.' },
+      { body: { name: 'x', language: 'Python' }, field: 'language', message: 'Choose a language: Python, JavaScript, Java or C++.' },
     ]
 
     for (const { body, field, message } of cases) {
@@ -159,9 +159,9 @@ describe('POST /api/projects', () => {
 
   describe('unique name', () => {
     const TAKEN = {
-      error: 'Ai deja un proiect cu acest nume.',
+      error: 'You already have a project with this name.',
       code: 'PROJECT_NAME_TAKEN',
-      fields: { name: 'Ai deja un proiect cu acest nume.' },
+      fields: { name: 'You already have a project with this name.' },
     }
 
     it('rejects a name the user already has, ignoring letter case and spaces', async () => {
@@ -222,7 +222,7 @@ describe('POST /api/projects', () => {
       const res = await createProject(user, { name: 'd', language: 'python' })
 
       assert.equal(res.status, 409)
-      assert.deepEqual(await res.json(), { error: 'Poți avea cel mult 3 proiecte.', code: 'PROJECT_LIMIT_REACHED' })
+      assert.deepEqual(await res.json(), { error: 'You can have at most 3 projects.', code: 'PROJECT_LIMIT_REACHED' })
       assert.equal(workspaces.workspaces.size, 3)
     })
 
@@ -247,7 +247,7 @@ describe('POST /api/projects', () => {
 
   describe('workspace', () => {
     const UNAVAILABLE = {
-      error: 'Nu am putut pregăti mediul de lucru al proiectului. Încearcă din nou.',
+      error: 'Could not set up the project’s environment. Try again.',
       code: 'WORKSPACE_UNAVAILABLE',
     }
 

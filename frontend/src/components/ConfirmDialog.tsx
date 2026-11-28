@@ -107,7 +107,7 @@ export function ConfirmDialog({
             onClick={onCancel}
             disabled={busy}
           >
-            Anulează
+            Cancel
           </button>
           <button type="button" className="btn-danger" onClick={onConfirm} disabled={busy}>
             {busy ? busyLabel : confirmLabel}
