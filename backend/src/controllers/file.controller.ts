@@ -1,4 +1,4 @@
-import type { Request, Response } from 'express'
+import type { ErrorRequestHandler, Request, Response } from 'express'
 import { fileService } from '../services/file.service.js'
 import { projectService } from '../services/project.service.js'
 import { HttpError } from '../errors/http-error.js'
@@ -52,4 +52,14 @@ export async function saveFileContent(req: Request, res: Response): Promise<void
   }
   await fileService.save(project, path, req.body)
   res.status(204).end()
+}
+
+// After the text parser of PUT .../files/content: a body over the limit gets
+// the same 413 FILE_TOO_LARGE as opening a file that is too big.
+export const fileTooLarge: ErrorRequestHandler = (err, _req, _res, next) => {
+  if (err?.type === 'entity.too.large') {
+    next(new HttpError(413, 'FILE_TOO_LARGE', 'Fișierul este prea mare pentru editor.'))
+    return
+  }
+  next(err)
 }
