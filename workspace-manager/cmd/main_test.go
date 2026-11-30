@@ -72,12 +72,18 @@ func serve(service workspaceService, method, target string, body io.Reader) *htt
 	req := httptest.NewRequest(method, target, body)
 	req.Header.Set("Authorization", "Bearer "+testToken)
 	rec := httptest.NewRecorder()
-	newRouter(service, testToken).ServeHTTP(rec, req)
+	newTestRouter(service, testToken).ServeHTTP(rec, req)
 	return rec
 }
 
+func newTestRouter(service workspaceService, token string) http.Handler {
+	return newRouter(service, token, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+}
+
 func TestNewRouterHealth(t *testing.T) {
-	r := newRouter(&fakeWorkspaceService{}, testToken)
+	r := newTestRouter(&fakeWorkspaceService{}, testToken)
 
 	// No token: the readiness and liveness probes call it without one.
 	req := httptest.NewRequest(http.MethodGet, "/health", nil)
@@ -112,7 +118,7 @@ func TestRouterRejectsRequestsWithoutTheToken(t *testing.T) {
 				req.Header.Set("Authorization", header)
 			}
 			rec := httptest.NewRecorder()
-			newRouter(service, testToken).ServeHTTP(rec, req)
+			newTestRouter(service, testToken).ServeHTTP(rec, req)
 
 			if rec.Code != http.StatusUnauthorized {
 				t.Fatalf("%s with Authorization %q: expected status %d, got %d", target, header, http.StatusUnauthorized, rec.Code)
@@ -128,10 +134,39 @@ func TestRouterWithEmptyTokenRejectsEverything(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/workspaces/ws-1/start", nil)
 	req.Header.Set("Authorization", "Bearer ")
 	rec := httptest.NewRecorder()
-	newRouter(&fakeWorkspaceService{}, "").ServeHTTP(rec, req)
+	newTestRouter(&fakeWorkspaceService{}, "").ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("expected status %d, got %d", http.StatusUnauthorized, rec.Code)
+	}
+}
+
+func TestTerminalRouteRequiresToken(t *testing.T) {
+	called := false
+	router := newRouter(&fakeWorkspaceService{}, testToken, func(w http.ResponseWriter, _ *http.Request) {
+		called = true
+		w.WriteHeader(http.StatusNoContent)
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/workspaces/ws-1/terminal", nil)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected status %d, got %d", http.StatusUnauthorized, rec.Code)
+	}
+	if called {
+		t.Fatal("terminal handler was called without a valid token")
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/workspaces/ws-1/terminal", nil)
+	req.Header.Set("Authorization", "Bearer "+testToken)
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("expected status %d, got %d", http.StatusNoContent, rec.Code)
+	}
+	if !called {
+		t.Fatal("terminal handler was not called with a valid token")
 	}
 }
 

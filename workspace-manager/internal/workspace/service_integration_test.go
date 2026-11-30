@@ -34,7 +34,7 @@ func TestWorkspaceServiceKubernetesIntegration(t *testing.T) {
 		t.Fatalf("create Kubernetes clientset: %v", err)
 	}
 
-	k8sClient, err := clientkube.NewKubernetesClient(clientset)
+	k8sClient, err := clientkube.NewKubernetesClient(clientset, config)
 	if err != nil {
 		t.Fatalf("create Kubernetes client: %v", err)
 	}
@@ -60,13 +60,13 @@ func TestWorkspaceServiceKubernetesIntegration(t *testing.T) {
 		}
 	})
 
-	if _, err := k8sClient.GetPVC(ctx, configuredNamespace(), workspaceID+"-pvc"); err != nil {
+	if _, err := k8sClient.GetPVC(ctx, ConfiguredNamespace(), workspaceID+"-pvc"); err != nil {
 		t.Fatalf("verify PVC: %v", err)
 	}
-	if _, err := k8sClient.GetDeployment(ctx, configuredNamespace(), workspaceID); err != nil {
+	if _, err := k8sClient.GetDeployment(ctx, ConfiguredNamespace(), workspaceID); err != nil {
 		t.Fatalf("verify deployment: %v", err)
 	}
-	if _, err := k8sClient.GetService(ctx, configuredNamespace(), workspaceID); err != nil {
+	if _, err := k8sClient.GetService(ctx, ConfiguredNamespace(), workspaceID); err != nil {
 		t.Fatalf("verify service: %v", err)
 	}
 
@@ -88,7 +88,7 @@ func TestWorkspaceServiceKubernetesIntegration(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("start workspace: %v", err)
 	}
-	deployment, err := k8sClient.GetDeployment(ctx, configuredNamespace(), workspaceID)
+	deployment, err := k8sClient.GetDeployment(ctx, ConfiguredNamespace(), workspaceID)
 	if err != nil {
 		t.Fatalf("get started deployment: %v", err)
 	}
