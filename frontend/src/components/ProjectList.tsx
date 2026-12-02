@@ -5,6 +5,7 @@ import { projectsApi } from '../api/projects.api'
 import type { ProjectsStatus } from '../hooks/useProjects'
 import { PROJECT_NAME_MAX_LENGTH, findLanguage, type Project } from '../types/project'
 import { ConfirmDialog } from './ConfirmDialog'
+import { EnvironmentBadge } from './EnvironmentBadge'
 import { PencilIcon, TrashIcon } from './icons'
 
 interface ProjectListProps {
@@ -191,8 +192,11 @@ function ProjectRow({ project, isNew }: { project: Project; isNew: boolean }) {
           Edited <time dateTime={project.updatedAt}>{formatDateTime(project.updatedAt)}</time>
         </span>
       </div>
-      <span className="lang-badge" data-language={project.language}>
-        {language?.label ?? project.language}
+      <span className="row-badges">
+        {project.status !== undefined && <EnvironmentBadge status={project.status} />}
+        <span className="lang-badge" data-language={project.language}>
+          {language?.label ?? project.language}
+        </span>
       </span>
     </Link>
   )

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
 export function ProtectedRoute() {
@@ -39,6 +39,16 @@ export function ProtectedRoute() {
         </div>
 
         <div className="topbar-actions">
+          {user.role === 'admin' && (
+            <nav className="topbar-nav" aria-label="Main">
+              <NavLink to="/dashboard" className="topbar-link">
+                Projects
+              </NavLink>
+              <NavLink to="/admin" className="topbar-link">
+                Admin
+              </NavLink>
+            </nav>
+          )}
           <span className="topbar-user">{user.email}</span>
           <button
             type="button"

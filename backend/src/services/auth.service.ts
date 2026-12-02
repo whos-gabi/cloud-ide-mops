@@ -25,13 +25,16 @@ export class AuthService {
   }
 
   // US02. Same error for an unknown email and a wrong password.
-  async login({ email, password }: LoginInput): Promise<{ user: User; session: StartedSession }> {
+  async login(
+    { email, password }: LoginInput,
+    userAgent?: string,
+  ): Promise<{ user: User; session: StartedSession }> {
     const user = await userRepository.findByEmailWithPassword(email)
     const valid = await verifyPassword(password, user?.passwordHash ?? (await getDummyHash()))
     if (!user || !valid) {
       throw new HttpError(401, 'INVALID_CREDENTIALS', 'Wrong email or password.')
     }
-    return { user, session: await sessionService.start(user.id) }
+    return { user, session: await sessionService.start(user.id, userAgent) }
   }
 }
 

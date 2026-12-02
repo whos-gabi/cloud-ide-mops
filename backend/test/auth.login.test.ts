@@ -34,7 +34,7 @@ describe('POST /api/auth/login', () => {
     assert.equal(res.status, 200)
     const { user } = await res.json()
     assert.equal(user.email, email)
-    assert.deepEqual(Object.keys(user).sort(), ['createdAt', 'email', 'id'])
+    assert.deepEqual(Object.keys(user).sort(), ['createdAt', 'email', 'id', 'role'])
   })
 
   it('accepts the email in any letter case and with spaces around it', async () => {

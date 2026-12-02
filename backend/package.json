@@ -9,6 +9,8 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "test": "node --import tsx --test --test-concurrency=1 \"test/**/*.test.ts\"",
+    "admin:grant": "tsx src/scripts/admin-role.ts grant",
+    "admin:revoke": "tsx src/scripts/admin-role.ts revoke",
     "typeorm": "tsx ./node_modules/typeorm/cli.js",
     "migration:create": "npm run -s typeorm -- migration:create",
     "migration:run": "npm run -s typeorm -- migration:run -d src/database/data-source.ts",

@@ -49,8 +49,12 @@ export function useProjects() {
   }, [])
 
   // După redenumire: proiectul urcă primul, ca pe server (ultima modificare).
+  // Răspunsul la redenumire nu are starea mediului, așa că o păstrăm pe cea din listă.
   const updateProject = useCallback((project: Project) => {
-    setProjects((prev) => [project, ...prev.filter((p) => p.id !== project.id)])
+    setProjects((prev) => [
+      { ...prev.find((p) => p.id === project.id), ...project },
+      ...prev.filter((p) => p.id !== project.id),
+    ])
   }, [])
 
   const removeProject = useCallback((projectId: string) => {

@@ -13,10 +13,10 @@ export async function register(req: Request, res: Response): Promise<void> {
   res.status(201).json({ user: toUserView(user) })
 }
 
-// POST /api/auth/login
+// POST /api/auth/login. The User-Agent tells the admin panel which browser the session is from.
 export async function login(req: Request, res: Response): Promise<void> {
   const input = validate(loginSchema, req.body)
-  const { user, session } = await authService.login(input)
+  const { user, session } = await authService.login(input, req.get('user-agent'))
   setSessionCookie(res, session)
   res.json({ user: toUserView(user) })
 }

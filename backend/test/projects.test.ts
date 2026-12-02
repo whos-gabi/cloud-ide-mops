@@ -349,7 +349,36 @@ describe('GET /api/projects', () => {
     const res = await listProjects(user)
 
     assert.equal(res.status, 200)
-    assert.deepEqual((await res.json()).projects, [second, first])
+    assert.deepEqual((await res.json()).projects, [
+      { ...second, status: 'running' },
+      { ...first, status: 'running' },
+    ])
+  })
+
+  // So the list shows when an environment was deleted (US16, e.g. by an admin).
+  it('says each project’s environment status', async () => {
+    const user = await loggedIn()
+    const project = (await (await createProject(user, { name: 'Primul', language: 'python' })).json()).project
+    const [row] = await projectRows(user.id)
+    workspaces.workspaces.get(row.workspaceId)!.environment = 'deleted'
+
+    const { projects } = await (await listProjects(user)).json()
+
+    assert.deepEqual(
+      projects.map((p: { id: string; status: string }) => [p.id, p.status]),
+      [[project.id, 'deleted']],
+    )
+  })
+
+  it('still lists a project whose status can’t be read, with a null status', async () => {
+    const user = await loggedIn()
+    assert.equal((await createProject(user, { name: 'Primul', language: 'python' })).status, 201)
+    workspaces.failNext('GET', '/status', 503)
+
+    const res = await listProjects(user)
+
+    assert.equal(res.status, 200)
+    assert.equal((await res.json()).projects[0].status, null)
   })
 
   // US05: the list is ordered by the last change, not by creation.

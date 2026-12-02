@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 import { ContextMenu } from './ContextMenu'
 
 interface AccountMenuProps {
@@ -10,6 +12,8 @@ interface AccountMenuProps {
 /** The account button in the title bar; logging out lives in its menu. */
 export function AccountMenu({ email, busy, onLogout }: AccountMenuProps) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  const { user } = useAuth()
+  const navigate = useNavigate()
 
   return (
     <>
@@ -36,6 +40,7 @@ export function AccountMenu({ email, busy, onLogout }: AccountMenuProps) {
           items={[
             { label: email, disabled: true, onSelect: () => {} },
             { separator: true },
+            ...(user?.role === 'admin' ? [{ label: 'Admin Panel', onSelect: () => navigate('/admin') }] : []),
             { label: busy ? 'Logging out…' : 'Log Out', disabled: busy, onSelect: onLogout },
           ]}
         />

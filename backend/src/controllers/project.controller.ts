@@ -2,12 +2,12 @@ import type { Request, Response } from 'express'
 import { projectService } from '../services/project.service.js'
 import { createProjectSchema, renameProjectSchema } from '../validators/project.validator.js'
 import { validate } from '../validators/validate.js'
-import { toProjectView } from '../views/project.view.js'
+import { toProjectListItemView, toProjectView } from '../views/project.view.js'
 
-// GET /api/projects
+// GET /api/projects. Each project with its environment's status.
 export async function listProjects(req: Request, res: Response): Promise<void> {
   const projects = await projectService.list(req.user!.id)
-  res.json({ projects: projects.map(toProjectView) })
+  res.json({ projects: projects.map(({ project, status }) => toProjectListItemView(project, status)) })
 }
 
 // POST /api/projects. Answers once the workspace is up and has the starter file.
