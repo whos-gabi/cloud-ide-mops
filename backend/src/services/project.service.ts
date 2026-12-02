@@ -8,6 +8,7 @@ import { HttpError } from '../errors/http-error.js'
 import type { Project } from '../models/project.model.js'
 import { projectRepository, type NewProject } from '../repositories/project.repository.js'
 import type { CreateProjectInput, RenameProjectInput } from '../validators/project.validator.js'
+import { environmentService, type ProjectWithStatus } from './environment.service.js'
 import { STARTER_FILES } from './starter-files.js'
 
 const NAME_TAKEN = 'You already have a project with this name.'
@@ -16,8 +17,9 @@ const PROJECT_LOCK_CLASS = 7_231_002
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export class ProjectService {
-  async list(userId: string): Promise<Project[]> {
-    return projectRepository.findByUser(userId)
+  // US05. With each environment's status, so the list can show a deleted one.
+  async list(userId: string): Promise<ProjectWithStatus[]> {
+    return environmentService.withStatuses(await projectRepository.findByUser(userId))
   }
 
   // The same 404 for a project that doesn't exist and one that isn't the

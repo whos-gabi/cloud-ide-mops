@@ -28,6 +28,11 @@ export const config = {
   session: {
     cookieName: 'sid',
     ttlMs: 7 * 24 * 60 * 60 * 1000,
+    // "Last active" is written at most this often, not on every request.
+    lastSeenUpdateMs: 5 * 60 * 1000,
+  },
+  admin: {
+    usersPageSize: 20,
   },
   projects: {
     // Each project keeps a workspace (a pod and a volume), so one account

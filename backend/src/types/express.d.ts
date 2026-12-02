@@ -5,6 +5,7 @@ declare global {
     interface Request {
       // Set by requireAuth.
       user?: User
+      sessionId?: string
     }
   }
 }

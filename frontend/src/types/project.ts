@@ -1,3 +1,5 @@
+import type { EnvironmentStatus } from './environment'
+
 export type Language = 'python' | 'javascript' | 'java' | 'cpp'
 
 export interface Project {
@@ -6,6 +8,11 @@ export interface Project {
   language: Language
   createdAt: string
   updatedAt: string
+  /**
+   * Only in lists (GET /projects): the environment's status, null when the
+   * server couldn't tell. Missing for a project that was just created or renamed.
+   */
+  status?: EnvironmentStatus | null
 }
 
 export interface CreateProjectInput {

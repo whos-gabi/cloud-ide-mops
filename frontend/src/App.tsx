@@ -6,9 +6,14 @@ import {
   createRoutesFromElements,
 } from 'react-router-dom'
 import './App.css'
+import { AdminRoute } from './components/AdminRoute'
+import { AdminSessions } from './components/AdminSessions'
+import { AdminWorkspaces } from './components/AdminWorkspaces'
 import { GuestRoute } from './components/GuestRoute'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { AuthProvider } from './context/AuthContext'
+import { AdminUserIndex, AdminUserPage } from './pages/AdminUserPage'
+import { AdminUsersPage } from './pages/AdminUsersPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
 import { ProjectPage } from './pages/ProjectPage'
@@ -28,6 +33,15 @@ const router = createBrowserRouter(
       <Route element={<ProtectedRoute />}>
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/projects/:projectId" element={<ProjectPage />} />
+
+        <Route element={<AdminRoute />}>
+          <Route path="/admin" element={<AdminUsersPage />} />
+          <Route path="/admin/users/:userId" element={<AdminUserPage />}>
+            <Route index element={<AdminUserIndex />} />
+            <Route path="sessions" element={<AdminSessions />} />
+            <Route path="workspaces" element={<AdminWorkspaces />} />
+          </Route>
+        </Route>
         {/* Aici vei adăuga ușor paginile viitoare. */}
       </Route>
 
