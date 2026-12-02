@@ -1,6 +1,10 @@
+/** Admins see the admin panel; nobody signs up as one. */
+export type Role = 'user' | 'admin'
+
 export interface UserView {
   id: string
   email: string
+  role: Role
   createdAt: string
 }
 

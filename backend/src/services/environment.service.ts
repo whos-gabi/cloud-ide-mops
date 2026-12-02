@@ -13,6 +13,11 @@ function toHttpError(err: unknown): unknown {
   return new HttpError(502, 'WORKSPACE_ERROR', 'The project’s environment returned an error. Try again.')
 }
 
+export interface ProjectWithStatus {
+  project: Project
+  status: WorkspaceStatus | null
+}
+
 // The project’s environment: the pod that runs its code (US14–US16). The files
 // are on a volume of their own and outlive it.
 export class EnvironmentService {
@@ -22,6 +27,14 @@ export class EnvironmentService {
     } catch (err) {
       throw toHttpError(err)
     }
+  }
+
+  // For lists: a status that can't be read is null, so one project doesn't
+  // fail the whole list.
+  async withStatuses(projects: Project[]): Promise<ProjectWithStatus[]> {
+    return Promise.all(
+      projects.map(async (project) => ({ project, status: await this.status(project).catch(() => null) })),
+    )
   }
 
   // A deleted environment (US16) is created again, with the same files.

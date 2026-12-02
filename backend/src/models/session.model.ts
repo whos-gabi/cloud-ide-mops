@@ -22,6 +22,14 @@ export class Session {
   @Column({ type: 'timestamptz' })
   expiresAt!: Date
 
+  // The browser's User-Agent at login; null for sessions from before it was saved.
+  @Column({ type: 'varchar', length: 512, nullable: true })
+  userAgent!: string | null
+
+  // Updated by requireAuth, at most every config.session.lastSeenUpdateMs.
+  @Column({ type: 'timestamptz', default: () => 'now()' })
+  lastSeenAt!: Date
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date
 }

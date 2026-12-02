@@ -1,5 +1,6 @@
 import type { EntityManager } from 'typeorm'
 import { dataSource } from '../database/data-source.js'
+import { containing } from '../database/like.js'
 import { Project } from '../models/project.model.js'
 
 export type NewProject = Pick<Project, 'userId' | 'name' | 'language' | 'workspaceId'>
@@ -49,6 +50,28 @@ export class ProjectRepository {
       where: { userId },
       order: { updatedAt: 'DESC', createdAt: 'DESC' },
     })
+  }
+
+  // Like findByUser, only the projects whose name contains `search` (any letter case).
+  async searchByUser(userId: string, search: string): Promise<Project[]> {
+    return dataSource.getRepository(Project).find({
+      where: search ? { userId, name: containing(search) } : { userId },
+      order: { updatedAt: 'DESC', createdAt: 'DESC' },
+    })
+  }
+
+  // Projects per user, for the given users; users without any are left out.
+  async countByUsers(userIds: string[]): Promise<Map<string, number>> {
+    if (userIds.length === 0) return new Map()
+    const rows: { userId: string; count: string }[] = await dataSource
+      .getRepository(Project)
+      .createQueryBuilder('project')
+      .select('project.userId', 'userId')
+      .addSelect('COUNT(*)', 'count')
+      .where('project.userId IN (:...userIds)', { userIds })
+      .groupBy('project.userId')
+      .getRawMany()
+    return new Map(rows.map((row) => [row.userId, Number(row.count)]))
   }
 }
 

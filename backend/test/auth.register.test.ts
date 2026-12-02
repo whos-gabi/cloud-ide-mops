@@ -27,7 +27,7 @@ describe('POST /api/auth/register', () => {
     const res = await register({ email, password: 'parola-buna' })
     assert.equal(res.status, 201)
     const { user } = await res.json()
-    assert.deepEqual(Object.keys(user).sort(), ['createdAt', 'email', 'id'])
+    assert.deepEqual(Object.keys(user).sort(), ['createdAt', 'email', 'id', 'role'])
     assert.equal(user.email, email)
     assert.ok(await users().findOneBy({ id: user.id }))
   })
