@@ -15,7 +15,10 @@ export interface TerminalProxyDependencies {
 }
 
 const defaultDependencies: TerminalProxyDependencies = {
-  findUser: (sessionToken) => sessionService.findUser(sessionToken),
+  findUser: async (sessionToken) => {
+    const session = await sessionService.authenticate(sessionToken)
+    return session ? { id: session.userId } : null
+  },
   getOwnedProject: (userId, projectId) => projectService.getOwned(userId, projectId),
 }
 
