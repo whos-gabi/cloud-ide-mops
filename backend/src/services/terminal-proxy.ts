@@ -9,6 +9,10 @@ import { sessionService } from './session.service.js'
 
 const terminalPath = /^\/api\/projects\/([^/]+)\/terminal$/
 
+// Above this, stop reading from the sender until the receiver catches up, so a
+// fast shell (`yes`) and a slow browser don't pile output up in memory.
+const MAX_BUFFERED_BYTES = 1024 * 1024
+
 export interface TerminalProxyDependencies {
   findUser: (sessionToken: string) => Promise<{ id: string } | null>
   getOwnedProject: (userId: string, projectId: string) => Promise<{ workspaceId: string }>
@@ -30,6 +34,24 @@ function rejectUpgrade(socket: Duplex, status: number, message: string): void {
       'Content-Length: 0\r\n' +
       '\r\n',
   )
+}
+
+// Node no longer handles errors on an upgraded socket. Without a listener, a client
+// resetting the connection while the checks below run crashes the process.
+function ignoreSocketError(): void {}
+
+function relay(data: RawData, isBinary: boolean, from: WebSocket, to: WebSocket): void {
+  if (to.readyState !== WebSocket.OPEN) return
+  to.send(data, { binary: isBinary }, () => {
+    if (from.isPaused && to.bufferedAmount < MAX_BUFFERED_BYTES) from.resume()
+  })
+  if (to.bufferedAmount >= MAX_BUFFERED_BYTES) from.pause()
+}
+
+// A paused socket would never read the reply to its close frame.
+function closeGracefully(socket: WebSocket, code?: number, reason?: string): void {
+  socket.resume()
+  if (socket.readyState === WebSocket.OPEN) socket.close(code, reason)
 }
 
 function hasSameOrigin(req: IncomingMessage): boolean {
@@ -108,9 +130,7 @@ async function handleUpgrade(
       pendingMessages.push({ data, isBinary })
       return
     }
-    if (downstream.readyState === WebSocket.OPEN) {
-      downstream.send(data, { binary: isBinary })
-    }
+    relay(data, isBinary, upstream, downstream)
   })
 
   try {
@@ -136,30 +156,24 @@ async function handleUpgrade(
     return
   }
 
+  // ws handles the socket's errors from here on.
+  socket.off('error', ignoreSocketError)
   webSockets.handleUpgrade(req, socket, head, (client) => {
     downstream = client
     for (const message of pendingMessages) {
-      client.send(message.data, { binary: message.isBinary })
+      relay(message.data, message.isBinary, upstream, client)
     }
     pendingMessages = []
 
-    client.on('message', (data, isBinary) => {
-      if (upstream.readyState === WebSocket.OPEN) {
-        upstream.send(data, { binary: isBinary })
-      }
-    })
+    client.on('message', (data, isBinary) => relay(data, isBinary, client, upstream))
 
-    client.on('close', () => {
-      if (upstream.readyState === WebSocket.OPEN) upstream.close()
-    })
+    client.on('close', () => closeGracefully(upstream))
     client.on('error', () => upstream.terminate())
 
-    upstream.on('close', () => {
-      if (client.readyState === WebSocket.OPEN) client.close(1000, 'Workspace terminal closed')
-    })
+    upstream.on('close', () => closeGracefully(client, 1000, 'Workspace terminal closed'))
     upstream.on('error', (error) => {
       console.error(`workspace terminal stream failed for project ${projectId}: ${error.message}`)
-      if (client.readyState === WebSocket.OPEN) client.close(1011, 'Workspace terminal failed')
+      closeGracefully(client, 1011, 'Workspace terminal failed')
     })
   })
 }
@@ -171,6 +185,8 @@ export function attachTerminalProxy(
   const webSockets = new WebSocketServer({ noServer: true, maxPayload: 1024 * 1024 })
 
   server.on('upgrade', (req, socket, head) => {
+    socket.on('error', ignoreSocketError)
+
     let url: URL
     try {
       url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`)

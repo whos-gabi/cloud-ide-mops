@@ -3,6 +3,8 @@ package workspace
 import (
 	"strings"
 	"testing"
+
+	corev1 "k8s.io/api/core/v1"
 )
 
 func TestBuildDeploymentPreparesWorkspaceVolumeForRuntime(t *testing.T) {
@@ -49,4 +51,27 @@ func TestBuildDeploymentPreparesWorkspaceVolumeForRuntime(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestBuildDeploymentLimitsTheRuntime(t *testing.T) {
+	deployment := BuildDeployment(CreateWorkspaceRequest{WorkspaceID: "ws-test", UserID: "user-test"})
+
+	for _, container := range deployment.Spec.Template.Spec.Containers {
+		if container.Name != "workspace-runtime" {
+			continue
+		}
+		limits := container.Resources.Limits
+		for name, want := range map[string]string{"cpu": "1", "memory": "1Gi", "ephemeral-storage": "2Gi"} {
+			got, ok := limits[corev1.ResourceName(name)]
+			if !ok || got.String() != want {
+				t.Fatalf("expected a %s limit of %s, got %q", name, want, got.String())
+			}
+		}
+		// Without requests, Kubernetes would request the whole limit.
+		if container.Resources.Requests.Memory().Cmp(*limits.Memory()) >= 0 {
+			t.Fatal("expected the memory request to stay below the limit")
+		}
+		return
+	}
+	t.Fatal("workspace-runtime container not found")
 }

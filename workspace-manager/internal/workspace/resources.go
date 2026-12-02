@@ -104,6 +104,7 @@ func BuildDeployment(req CreateWorkspaceRequest) *appsv1.Deployment {
 								{Name: "HOME", Value: "/workspace"},
 								{Name: "GOCACHE", Value: "/workspace/.cache/go-build"},
 							},
+							Resources: runtimeResources(),
 
 							SecurityContext: &corev1.SecurityContext{
 								RunAsUser:    int64Ptr(workspaceUID),
@@ -252,6 +253,23 @@ func workspaceLabels(req CreateWorkspaceRequest) map[string]string {
 		"app.kubernetes.io/managed-by": "workspace-manager",
 		"workspace-id":                 req.WorkspaceID,
 		"user-id":                      req.UserID,
+	}
+}
+
+// The terminal runs user code in workspace-runtime: cap what it can take from the
+// node. Requests stay small, so a busy node still fits new workspaces.
+func runtimeResources() corev1.ResourceRequirements {
+	return corev1.ResourceRequirements{
+		Requests: corev1.ResourceList{
+			corev1.ResourceCPU:              resource.MustParse("50m"),
+			corev1.ResourceMemory:           resource.MustParse("128Mi"),
+			corev1.ResourceEphemeralStorage: resource.MustParse("128Mi"),
+		},
+		Limits: corev1.ResourceList{
+			corev1.ResourceCPU:              resource.MustParse("1"),
+			corev1.ResourceMemory:           resource.MustParse("1Gi"),
+			corev1.ResourceEphemeralStorage: resource.MustParse("2Gi"),
+		},
 	}
 }
 
