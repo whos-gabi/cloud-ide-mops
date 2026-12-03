@@ -141,7 +141,8 @@ Reguli pentru deploy:
 - `scripts/deploy.sh` construiește și importă imaginile `cloud-ide-workspace-manager`,
   `cloud-ide-file-agent` și runtime-ul `cloudcode:dev` din
   `workspace-runtime/Dockerfile`. Runtime-ul poate fi înlocuit prin variabila
-  `WORKSPACE_RUNTIME_IMAGE`.
+  `WORKSPACE_RUNTIME_IMAGE`; imaginea aleasă trebuie să includă `sh`, `chown` și
+  `chmod`, folosite de init container pentru pregătirea volumului workspace-ului.
 - Cloudflare face proxy pentru domeniu către server.
 - Deploy manual, de pe server: `./scripts/deploy.sh`
 - Pod-uri și log-uri: `kubectl -n cloud-ide get pods`, apoi `kubectl -n cloud-ide logs deploy/backend`

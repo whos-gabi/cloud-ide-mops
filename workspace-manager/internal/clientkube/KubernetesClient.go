@@ -3,25 +3,60 @@ package clientkube
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 
 	appsv1 "k8s.io/api/apps/v1"
 	autoscalingv1 "k8s.io/api/autoscaling/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/kubernetes/scheme"
+	"k8s.io/client-go/rest"
+	"k8s.io/client-go/tools/remotecommand"
 )
 
 type KubernetesClient struct {
 	clientset kubernetes.Interface
+	config    *rest.Config
 }
 
 // Takes the interface, so tests can pass k8s.io/client-go/kubernetes/fake.
-func NewKubernetesClient(clientset kubernetes.Interface) (*KubernetesClient, error) {
+func NewKubernetesClient(clientset kubernetes.Interface, config *rest.Config) (*KubernetesClient, error) {
 	if clientset == nil {
 		return nil, errors.New("kubernetes clientset cannot be nil")
 	}
 
-	return &KubernetesClient{clientset: clientset}, nil
+	return &KubernetesClient{clientset: clientset, config: config}, nil
+}
+
+func (k *KubernetesClient) GetReadyWorkspacePod(
+	ctx context.Context,
+	namespace string,
+	workspaceID string,
+) (*corev1.Pod, error) {
+	selector := labels.Set{"workspace-id": workspaceID}.AsSelector().String()
+	pods, err := k.clientset.CoreV1().Pods(namespace).List(ctx, metav1.ListOptions{
+		LabelSelector: selector,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list pods for workspace %q: %w", workspaceID, err)
+	}
+
+	for i := range pods.Items {
+		pod := &pods.Items[i]
+		if pod.Status.Phase != corev1.PodRunning {
+			continue
+		}
+		for _, condition := range pod.Status.Conditions {
+			if condition.Type == corev1.PodReady && condition.Status == corev1.ConditionTrue {
+				return pod, nil
+			}
+		}
+	}
+
+	return nil, fmt.Errorf("no ready pod found for workspace %q", workspaceID)
 }
 
 func (k *KubernetesClient) CreateDeployment(
@@ -199,4 +234,52 @@ func (k *KubernetesClient) DeleteService(
 	return k.clientset.CoreV1().
 		Services(namespace).
 		Delete(ctx, name, metav1.DeleteOptions{})
+}
+
+func (k *KubernetesClient) ExecTerminal(
+	ctx context.Context,
+	namespace string,
+	podName string,
+	containerName string,
+	stdin io.Reader,
+	stdout io.Writer,
+) error {
+
+	req := k.clientset.CoreV1().
+		RESTClient().
+		Post().
+		Resource("pods").
+		Name(podName).
+		Namespace(namespace).
+		SubResource("exec").
+		VersionedParams(
+			&corev1.PodExecOptions{
+				Container: containerName,
+				Command:   []string{"/bin/sh"},
+				Stdin:     true,
+				Stdout:    true,
+				Stderr:    true,
+				TTY:       true,
+			},
+			scheme.ParameterCodec,
+		)
+
+	executor, err := remotecommand.NewSPDYExecutor(
+		k.config,
+		"POST",
+		req.URL(),
+	)
+	if err != nil {
+		return err
+	}
+
+	return executor.StreamWithContext(
+		ctx,
+		remotecommand.StreamOptions{
+			Stdin:  stdin,
+			Stdout: stdout,
+			Tty:    true,
+		},
+	)
+
 }

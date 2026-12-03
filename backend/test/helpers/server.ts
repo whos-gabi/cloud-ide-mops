@@ -1,5 +1,5 @@
 import type { AddressInfo } from 'node:net'
-import { createApp } from '../../src/app.js'
+import { createBackendServer } from '../../src/server.js'
 
 export interface TestServer {
   url: string
@@ -16,7 +16,7 @@ export function getSetCookie(res: Response, name: string): { value: string; attr
 }
 
 export async function startServer(): Promise<TestServer> {
-  const server = createApp().listen(0)
+  const server = createBackendServer().listen(0)
   await new Promise<void>((resolve) => server.once('listening', resolve))
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   return {

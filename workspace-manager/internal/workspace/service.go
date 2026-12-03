@@ -36,7 +36,7 @@ func NewWorkspaceService(
 ) *WorkspaceService {
 	s := &WorkspaceService{
 		k8s:       k8s,
-		namespace: configuredNamespace(),
+		namespace: ConfiguredNamespace(),
 		http:      &http.Client{Timeout: 30 * time.Second},
 	}
 	s.fileAgentBaseURL = s.clusterFileAgentURL

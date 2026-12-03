@@ -6,6 +6,7 @@ resources:
   - backend.yaml
   - frontend.yaml
   - workspace-manager.yaml
+  - workspace-network-policy.yaml
   - ingress.yaml
 # scripts/deploy.sh sets newTag to the commit being deployed.
 images:

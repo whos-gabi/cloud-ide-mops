@@ -7,6 +7,7 @@ import type { CursorPosition } from '../components/CodeEditor'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { EnvironmentNotice, EnvironmentStatusItem } from '../components/EnvironmentControl'
 import { FileTree } from '../components/FileTree'
+import { TerminalPanel } from '../components/TerminalPanel'
 import { ArrowLeftIcon, CloseIcon, FileIcon, FilesIcon } from '../components/icons'
 import { useAuth } from '../context/AuthContext'
 import '../ide.css'
@@ -41,6 +42,7 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
   const [pendingClose, setPendingClose] = useState<OpenFile | null>(null)
   const [confirmLogout, setConfirmLogout] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [terminalOpen, setTerminalOpen] = useState(false)
   const [cursor, setCursor] = useState<CursorPosition | null>(null)
   const unsaved = editor.dirtyPaths.size
 
@@ -240,12 +242,23 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
           ) : (
             <EmptyEditor />
           )}
+          {terminalOpen && <TerminalPanel projectId={project.id} onClose={() => setTerminalOpen(false)} />}
         </main>
       </div>
 
       <footer className="ide-statusbar">
         <EnvironmentStatusItem environment={environment} />
         <span className="statusbar-spacer" />
+        <button
+          type="button"
+          className="statusbar-item"
+          aria-pressed={terminalOpen}
+          disabled={environment.status !== 'running'}
+          title={environment.status === 'running' ? 'Toggle terminal' : 'Start the environment to use the terminal'}
+          onClick={() => setTerminalOpen((open) => !open)}
+        >
+          Terminal
+        </button>
         {active?.status === 'ready' && (
           <>
             {cursor && (

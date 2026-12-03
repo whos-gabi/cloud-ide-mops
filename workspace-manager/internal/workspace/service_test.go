@@ -16,6 +16,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/kubernetes/fake"
+	"k8s.io/client-go/rest"
 	k8stesting "k8s.io/client-go/testing"
 )
 
@@ -104,7 +105,7 @@ func newFakeKubernetesService(t *testing.T) (*WorkspaceService, *fake.Clientset)
 	t.Helper()
 
 	clientset := fake.NewClientset()
-	k8s, err := clientkube.NewKubernetesClient(clientset)
+	k8s, err := clientkube.NewKubernetesClient(clientset, &rest.Config{})
 	if err != nil {
 		t.Fatalf("create Kubernetes client: %v", err)
 	}

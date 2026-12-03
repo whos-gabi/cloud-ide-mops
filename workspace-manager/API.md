@@ -114,6 +114,20 @@ Răspuns:
 Up
 ```
 
+### Terminal WebSocket
+
+```http
+GET /workspaces/{workspaceID}/terminal
+Authorization: Bearer <token>
+Upgrade: websocket
+```
+
+După handshake, mesajele clientului sunt trimise către stdin-ul unui shell din
+containerul `workspace-runtime`, iar output-ul shell-ului este trimis înapoi prin
+WebSocket. Endpoint-ul este pentru backend; browser-ul trebuie să folosească proxy-ul
+backend-ului, care verifică sesiunea și proprietatea proiectului fără să expună
+tokenul Workspace Manager.
+
 ### Creare workspace
 
 ```http
@@ -433,6 +447,7 @@ Fluxul pentru fișiere este:
 
 ```text
 Frontend
+  -> Backend
   -> Workspace Manager :8080
   -> Service <workspaceID> în namespace cloud-ide :8081
   -> container file-agent
@@ -442,12 +457,22 @@ Frontend
 Runtime-ul de limbaj și File Agent folosesc același PVC montat la
 `/workspace`.
 
+Fluxul terminalului interactiv este:
+
+```text
+Frontend (cookie de sesiune)
+  -> Backend WebSocket proxy (verifică sesiunea și proprietarul proiectului)
+  -> Workspace Manager (token intern)
+  -> Kubernetes pods/exec
+  -> container workspace-runtime
+```
+
 ## Limitări actuale
 
 - File Agent nu are autentificare: din cluster (inclusiv din alt workspace) poate
   fi apelat direct pe portul `8081`. Izolarea între workspace-uri (US18) va cere
   NetworkPolicy.
-- Nu există endpoint HTTP pentru `exec`; execuțiile trebuie implementate prin
-  Kubernetes API `pods/exec`.
+- Terminalul oferă un shell interactiv prin WebSocket; nu există un endpoint REST
+  pentru executarea izolată a unei singure comenzi.
 - Service-ul Workspace Manager trebuie să aibă RBAC pentru resursele din
   namespace-ul `cloud-ide` (sau valoarea variabilei `WORKSPACE_NAMESPACE`).

@@ -1,0 +1,18 @@
+# Workspaces run user code (the terminal), and file-agent has no auth. Only
+# workspace-manager may connect to a workspace pod, and only to file-agent.
+# Everything else is refused, other workspaces included.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: workspaces
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: workspace-id, operator: Exists }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app: workspace-manager }
+      ports:
+        - { protocol: TCP, port: 8081 }

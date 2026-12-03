@@ -15,6 +15,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/whos-gabi/cloud-ide-mops/workspace-manager/internal/clientkube"
 	"github.com/whos-gabi/cloud-ide-mops/workspace-manager/internal/workspace"
+	"github.com/whos-gabi/cloud-ide-mops/workspace-manager/terminal"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
@@ -22,28 +23,31 @@ import (
 	"k8s.io/client-go/util/homedir"
 )
 
-func GetClientSet() (*kubernetes.Clientset, error) {
+func GetClientSet() (*kubernetes.Clientset, *rest.Config, error) {
 
 	config, err := rest.InClusterConfig()
 	if err == nil {
 		log.Println("Using in-cluster Kubernetes configuration.")
-		// If successful, create and return the Clientset using this config.
-		return kubernetes.NewForConfig(config)
+		clientset, err := kubernetes.NewForConfig(config)
+		if err != nil {
+			return nil, nil, fmt.Errorf("failed to create in-cluster clientset: %w", err)
+		}
+		return clientset, config, nil
 	}
 
 	kubeconfig := filepath.Join(homedir.HomeDir(), ".kube", "config")
 
 	config, err = clientcmd.BuildConfigFromFlags("", kubeconfig)
 	if err != nil {
-		return nil, fmt.Errorf("failed to build kubeconfig from %w", err)
+		return nil, nil, fmt.Errorf("failed to build kubeconfig from %w", err)
 	}
 
 	clientset, err := kubernetes.NewForConfig(config)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create clientset: %w", err)
+		return nil, nil, fmt.Errorf("failed to create clientset: %w", err)
 	}
 
-	return clientset, nil
+	return clientset, config, nil
 
 }
 
@@ -54,20 +58,20 @@ func main() {
 		log.Fatal("WORKSPACE_MANAGER_TOKEN is not set")
 	}
 
-	clientset, err := GetClientSet()
+	clientset, config, err := GetClientSet()
 
 	if err != nil {
 		panic(err)
 	}
 
-	k8sClient, err := clientkube.NewKubernetesClient(clientset)
+	k8sClient, err := clientkube.NewKubernetesClient(clientset, config)
 	if err != nil {
 		panic(err)
 	}
 
 	service := workspace.NewWorkspaceService(k8sClient)
 
-	r := newRouter(service, token)
+	r := newRouter(service, token, terminal.NewHandler(k8sClient, workspace.ConfiguredNamespace()))
 
 	log.Println("Workspace Manager running on :8080")
 
@@ -98,7 +102,7 @@ type workspaceService interface {
 }
 
 // Every route except /health needs "Authorization: Bearer <token>".
-func newRouter(service workspaceService, token string) chi.Router {
+func newRouter(service workspaceService, token string, terminalHandler http.HandlerFunc) chi.Router {
 	r := chi.NewRouter()
 
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
@@ -128,6 +132,7 @@ func newRouter(service workspaceService, token string) chi.Router {
 			r.Post("/files/move", moveFileHandler(service))
 			r.Post("/directories", createDirectoryHandler(service))
 			r.Delete("/directories", deleteDirectoryHandler(service))
+			r.Get("/terminal", terminalHandler)
 		})
 	})
 

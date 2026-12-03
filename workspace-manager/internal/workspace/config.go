@@ -4,7 +4,7 @@ import "os"
 
 const defaultNamespace = "cloud-ide"
 
-func configuredNamespace() string {
+func ConfiguredNamespace() string {
 	namespace := os.Getenv("WORKSPACE_NAMESPACE")
 	if namespace == "" {
 		return defaultNamespace

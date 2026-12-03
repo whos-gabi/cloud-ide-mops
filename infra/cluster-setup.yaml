@@ -40,7 +40,7 @@ rules:
     resources: [roles, rolebindings]
     verbs: ["*"]
   - apiGroups: [networking.k8s.io]
-    resources: [ingresses]
+    resources: [ingresses, networkpolicies]
     verbs: ["*"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1

@@ -9,7 +9,7 @@ export default defineConfig({
   server: {
     // In dev, forward /api to the local backend (cd backend && npm run dev)
     proxy: {
-      '/api': 'http://localhost:3000',
+      '/api': { target: 'http://localhost:3000', ws: true },
     },
   },
 })
