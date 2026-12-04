@@ -162,6 +162,11 @@ body:has(.ide) {
   border-left-color: #fff;
 }
 
+.activity-item:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .ide-sidebar {
   flex: none;
   width: 260px;
@@ -194,10 +199,11 @@ body:has(.ide) {
   display: flex;
   flex-direction: column;
   background: var(--ide-editor);
+  overflow: hidden;
 }
 
 .terminal-panel {
-  flex: 0 0 240px;
+  flex: 0 1 240px;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -210,21 +216,73 @@ body:has(.ide) {
   height: 28px;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.5rem;
   padding: 0 8px 0 12px;
   border-bottom: 1px solid var(--ide-border);
   color: var(--ide-text-muted);
   font-size: 11px;
-  text-transform: uppercase;
 }
 
-.terminal-title {
+.terminal-tabs {
+  height: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  overflow-x: auto;
+}
+
+.terminal-tab {
+  display: flex;
+  align-items: center;
+  border-right: 1px solid var(--ide-border);
+}
+
+.terminal-tab.is-active {
+  background: var(--ide-selected);
   color: var(--ide-text);
 }
 
+.terminal-tab-select,
+.terminal-tab-close,
+.terminal-add {
+  height: 100%;
+  padding: 0 8px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.terminal-tab-select {
+  white-space: nowrap;
+}
+
+.terminal-tab-close,
+.terminal-add {
+  font-size: 16px !important;
+}
+
+.terminal-tab-select:hover,
+.terminal-tab-close:hover,
+.terminal-add:hover {
+  background: var(--ide-hover);
+}
+
 .terminal-connection {
+  margin-left: auto;
   font-size: 10px;
   text-transform: none;
+}
+
+.terminal-session {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.terminal-session[hidden] {
+  display: none;
 }
 
 .terminal-connection.is-connected {
@@ -238,7 +296,6 @@ body:has(.ide) {
 .terminal-close {
   width: 24px;
   height: 24px;
-  margin-left: auto;
   padding: 0;
   border: none;
   background: none;
@@ -499,14 +556,52 @@ body:has(.ide) {
   flex-direction: column;
 }
 
-.editor-tabs {
+.editor-tabbar {
   flex: none;
   display: flex;
   height: 35px;
   background: var(--ide-tabs);
+  min-width: 0;
+}
+
+.editor-tabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  height: 100%;
+  background: var(--ide-tabs);
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;
+}
+
+.editor-run-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 4px 8px;
+  padding: 0 8px;
+  border: 1px solid var(--ide-border);
+  border-radius: 4px;
+  background: var(--ide-tab);
+  color: var(--ide-text) !important;
+  font-size: 12px !important;
+  cursor: pointer;
+}
+
+.editor-run-button .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.editor-run-button:hover:not(:disabled) {
+  background: var(--ide-hover);
+}
+
+.editor-run-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .editor-tab {
