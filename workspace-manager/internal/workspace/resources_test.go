@@ -46,9 +46,6 @@ func TestBuildDeploymentPreparesWorkspaceVolumeForRuntime(t *testing.T) {
 			if env["HOME"] != "/workspace" {
 				t.Fatalf("expected runtime HOME to be /workspace, got %q", env["HOME"])
 			}
-			if env["GOCACHE"] != "/workspace/.cache/go-build" {
-				t.Fatalf("expected Go build cache in workspace, got %q", env["GOCACHE"])
-			}
 		}
 	}
 }

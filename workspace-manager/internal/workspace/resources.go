@@ -100,7 +100,10 @@ func BuildDeployment(req CreateWorkspaceRequest) *appsv1.Deployment {
 							Name:            "workspace-runtime",
 							Image:           workspaceRuntimeImage(),
 							ImagePullPolicy: corev1.PullNever,
-							Resources:       runtimeResources(),
+							Env: []corev1.EnvVar{
+								{Name: "HOME", Value: "/workspace"},
+							},
+							Resources: runtimeResources(),
 
 							SecurityContext: &corev1.SecurityContext{
 								RunAsUser:    int64Ptr(workspaceUID),
