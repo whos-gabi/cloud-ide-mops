@@ -322,6 +322,11 @@ body:has(.ide) {
   height: 100%;
 }
 
+/* xterm paints the space under the last row black; match the editor instead. */
+.terminal-xterm .xterm .xterm-viewport {
+  background-color: var(--ide-editor);
+}
+
 /* ----- Explorer ----- */
 
 .explorer {
