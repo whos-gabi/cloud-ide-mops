@@ -7,9 +7,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 TAG="${1:-$(git rev-parse HEAD)}"
-# The file agent runs inside every workspace. Its tag changes only when its
-# code does, so workspaces are restarted (below) only when needed.
+# The file agent and the runtime run inside every workspace. Their tags change
+# only when their code does, so workspaces are restarted (below) only when needed.
 FILE_AGENT_IMAGE="cloud-ide-file-agent:$(git rev-parse --short=12 HEAD:workspace-manager/file-agent)"
+RUNTIME_IMAGE="cloudcode:$(git rev-parse --short=12 HEAD:workspace-runtime)"
 NAMESPACE=cloud-ide
 SUDO=""
 [ "$(id -u)" -ne 0 ] && SUDO="sudo -n"
@@ -20,6 +21,8 @@ cp k8s/* "$manifests/"
 sed -i "s/newTag: .*/newTag: $TAG/" "$manifests/kustomization.yaml"
 sed -i "s|value: cloud-ide-file-agent:.*|value: $FILE_AGENT_IMAGE|" "$manifests/workspace-manager.yaml"
 grep -q "value: $FILE_AGENT_IMAGE" "$manifests/workspace-manager.yaml"
+sed -i "s|value: cloudcode:.*|value: $RUNTIME_IMAGE|" "$manifests/workspace-manager.yaml"
+grep -q "value: $RUNTIME_IMAGE" "$manifests/workspace-manager.yaml"
 
 # Fail in seconds, before the slow image builds, if the cluster would reject the
 # manifests (e.g. the deployer account lacks a permission they need).
@@ -38,12 +41,12 @@ docker build -f workspace-manager/dockerfile \
   -t "cloud-ide-workspace-manager:$TAG" workspace-manager
 docker build -f workspace-manager/file-agent/dockerfile \
   -t "$FILE_AGENT_IMAGE" workspace-manager/file-agent
-docker build -t "cloudcode:dev" workspace-runtime
+docker build -t "$RUNTIME_IMAGE" workspace-runtime
 
 echo "==> Importing images into k3s"
 docker save "cloud-ide-backend:$TAG" "cloud-ide-frontend:$TAG" \
   "cloud-ide-workspace-manager:$TAG" "$FILE_AGENT_IMAGE" \
-  "cloudcode:dev" \
+  "$RUNTIME_IMAGE" \
   | $SUDO /usr/local/bin/k3s ctr -n k8s.io images import -
 
 echo "==> Database credentials"
@@ -76,13 +79,19 @@ kubectl -n "$NAMESPACE" rollout status deployment/backend --timeout=180s
 kubectl -n "$NAMESPACE" rollout status deployment/frontend --timeout=180s
 kubectl -n "$NAMESPACE" rollout status deployment/workspace-manager --timeout=180s
 
-echo "==> Workspaces: file agent $FILE_AGENT_IMAGE"
-# Workspaces created by earlier deploys still run their old file agent. Only
-# those whose image differs change (and restart); the files stay on the volume.
+echo "==> Workspaces: file agent $FILE_AGENT_IMAGE, runtime $RUNTIME_IMAGE"
+# Workspaces created by earlier deploys still run their old images. Only those
+# whose images differ change (and restart); the files stay on the volume.
+# The init container also uses the runtime image, but workspaces created before
+# it was added don't have one, so each workspace gets its own list.
 WORKSPACES=app.kubernetes.io/managed-by=workspace-manager
-if [ -n "$(kubectl -n "$NAMESPACE" get deployment -l "$WORKSPACES" -o name)" ]; then
-  kubectl -n "$NAMESPACE" set image deployment -l "$WORKSPACES" "file-agent=$FILE_AGENT_IMAGE"
-fi
+workspaces="$(kubectl -n "$NAMESPACE" get deployment -l "$WORKSPACES" -o name)"
+for workspace in $workspaces; do
+  images=("file-agent=$FILE_AGENT_IMAGE" "workspace-runtime=$RUNTIME_IMAGE")
+  init="$(kubectl -n "$NAMESPACE" get "$workspace" -o jsonpath='{.spec.template.spec.initContainers[*].name}')"
+  [ "$init" = workspace-permissions ] && images+=("workspace-permissions=$RUNTIME_IMAGE")
+  kubectl -n "$NAMESPACE" set image "$workspace" "${images[@]}"
+done
 
 echo "==> Cleaning up old images"
 docker images --format '{{.Repository}}:{{.Tag}}' \
@@ -90,6 +99,9 @@ docker images --format '{{.Repository}}:{{.Tag}}' \
   | xargs -r docker rmi >/dev/null || true
 docker images --format '{{.Repository}}:{{.Tag}}' \
   | grep '^cloud-ide-file-agent:' | grep -vx "$FILE_AGENT_IMAGE" \
+  | xargs -r docker rmi >/dev/null || true
+docker images --format '{{.Repository}}:{{.Tag}}' \
+  | grep '^cloudcode:' | grep -vx "$RUNTIME_IMAGE" \
   | xargs -r docker rmi >/dev/null || true
 docker builder prune -f --filter until=72h >/dev/null || true
 
