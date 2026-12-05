@@ -274,11 +274,14 @@ body:has(.ide) {
   text-transform: none;
 }
 
+/* The padding is here, not on .terminal-xterm: xterm's fit addon counts its
+   container's padding as room for rows, so the last row would be cut off. */
 .terminal-session {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
+  padding: 6px 8px;
 }
 
 .terminal-session[hidden] {
@@ -312,7 +315,6 @@ body:has(.ide) {
 .terminal-xterm {
   flex: 1;
   min-height: 0;
-  padding: 6px 8px;
   overflow: hidden;
 }
 
