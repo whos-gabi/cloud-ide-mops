@@ -116,6 +116,22 @@ export function FilesIcon({ className }: IconProps) {
   )
 }
 
+export function TerminalIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="m3 4 4 4-4 4M9 12h4" />
+    </Icon>
+  )
+}
+
+export function PlayIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="m5 3.5 7 4.5-7 4.5v-9z" />
+    </Icon>
+  )
+}
+
 export function ArrowLeftIcon({ className }: IconProps) {
   return (
     <Icon className={className}>

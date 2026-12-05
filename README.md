@@ -136,10 +136,11 @@ Reguli pentru deploy:
   Workspace Manager acceptă doar workspace-uri cu numele `ws-...`, deci nu poate atinge
   backend-ul, frontend-ul sau baza de date.
 - Imaginea `cloud-ide-file-agent` are ca tag hash-ul directorului `workspace-manager/file-agent`,
-  deci se schimbă doar când se schimbă codul lui. Atunci `deploy.sh` actualizează și
-  workspace-urile existente (`kubectl set image`): pod-urile lor repornesc, fișierele rămân.
+  iar runtime-ul (`cloudcode`) hash-ul directorului `workspace-runtime`, deci se schimbă doar
+  când se schimbă codul lor. Atunci `deploy.sh` actualizează și workspace-urile existente
+  (`kubectl set image`): pod-urile lor repornesc, fișierele rămân.
 - `scripts/deploy.sh` construiește și importă imaginile `cloud-ide-workspace-manager`,
-  `cloud-ide-file-agent` și runtime-ul `cloudcode:dev` din
+  `cloud-ide-file-agent` și runtime-ul `cloudcode:<hash>` din
   `workspace-runtime/Dockerfile`. Runtime-ul poate fi înlocuit prin variabila
   `WORKSPACE_RUNTIME_IMAGE`; imaginea aleasă trebuie să includă `sh`, `chown` și
   `chmod`, folosite de init container pentru pregătirea volumului workspace-ului.

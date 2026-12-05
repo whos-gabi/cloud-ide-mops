@@ -1,4 +1,13 @@
-import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
+import {
+  Component,
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { Link, useBlocker, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { projectsApi } from '../api/projects.api'
@@ -7,8 +16,8 @@ import type { CursorPosition } from '../components/CodeEditor'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { EnvironmentNotice, EnvironmentStatusItem } from '../components/EnvironmentControl'
 import { FileTree } from '../components/FileTree'
-import { TerminalPanel } from '../components/TerminalPanel'
-import { ArrowLeftIcon, CloseIcon, FileIcon, FilesIcon } from '../components/icons'
+import { TerminalPanel, type TerminalRunRequest } from '../components/TerminalPanel'
+import { ArrowLeftIcon, CloseIcon, FileIcon, FilesIcon, PlayIcon, TerminalIcon } from '../components/icons'
 import { useAuth } from '../context/AuthContext'
 import '../ide.css'
 import { useEnvironment } from '../hooks/useEnvironment'
@@ -24,6 +33,26 @@ type ProjectState =
   | { status: 'ready'; project: Project }
   | { status: 'not-found' }
   | { status: 'error'; message: string }
+
+function buildRunCommand(language: Project['language'], path: string, runId: number) {
+  const file = shellQuote(`/workspace/${path}`)
+  switch (language) {
+    case 'python':
+      return `python3 ${file}`
+    case 'javascript':
+      return `node ${file}`
+    case 'java':
+      return `java ${file}`
+    case 'cpp': {
+      const compileAndRun = `g++ -std=c++17 ${file} -o "$tmp_dir/program" && "$tmp_dir/program"`
+      return `tmp_dir=$(mktemp -d /tmp/cloud-ide-cpp-${runId}.XXXXXX) || exit 1; ${compileAndRun}; result=$?; rm -rf "$tmp_dir"; exit "$result"`
+    }
+  }
+}
+
+function shellQuote(value: string) {
+  return "'" + value.replace(/'/g, "'\\''") + "'"
+}
 
 export function ProjectPage() {
   const { projectId = '' } = useParams()
@@ -43,8 +72,16 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
   const [confirmLogout, setConfirmLogout] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [terminalOpen, setTerminalOpen] = useState(false)
+  const [terminalRunRequest, setTerminalRunRequest] = useState<TerminalRunRequest | null>(null)
+  const [runError, setRunError] = useState<string | null>(null)
+  const [runInProgress, setRunInProgress] = useState(false)
+  const nextRunId = useRef(0)
   const [cursor, setCursor] = useState<CursorPosition | null>(null)
   const unsaved = editor.dirtyPaths.size
+
+  const acknowledgeRunRequest = useCallback((id: number) => {
+    setTerminalRunRequest((current) => (current?.id === id ? null : current))
+  }, [])
 
   // Plecarea din pagină în aplicație („Proiectele mele”, Înapoi) cu fișiere
   // nesalvate cere confirmare; reîncărcarea și închiderea tabului le prinde
@@ -183,6 +220,34 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
   const language = findLanguage(project.language)
   const active = editor.active
   const activeDirty = active ? isDirty(active) : false
+  const runDisabled =
+    !active ||
+    active.status !== 'ready' ||
+    active.saving ||
+    environment.status !== 'running' ||
+    runInProgress
+
+  const runFile = async (file: OpenFile) => {
+    if (runDisabled) return
+
+    setRunError(null)
+    setRunInProgress(true)
+    try {
+      if (isDirty(file) && !(await editor.save(file.path))) {
+        setRunError(`Could not save ${file.name}. Resolve the save error, then try again.`)
+        return
+      }
+
+      const id = ++nextRunId.current
+      setTerminalOpen(true)
+      setTerminalRunRequest({
+        id,
+        command: buildRunCommand(project.language, file.path, id),
+      })
+    } finally {
+      setRunInProgress(false)
+    }
+  }
 
   return (
     <div className="ide">
@@ -209,6 +274,23 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
             onClick={() => setSidebarOpen((open) => !open)}
           >
             <FilesIcon />
+          </button>
+          <button
+            type="button"
+            className={`activity-item${terminalOpen ? ' is-active' : ''}`}
+            aria-pressed={terminalOpen}
+            title={
+              terminalOpen
+                ? 'Close terminal'
+                : environment.status === 'running'
+                  ? 'Open terminal'
+                  : 'Start the environment to use the terminal'
+            }
+            aria-label="Terminal"
+            disabled={environment.status !== 'running' && !terminalOpen}
+            onClick={() => setTerminalOpen((open) => !open)}
+          >
+            <TerminalIcon />
           </button>
         </nav>
 
@@ -238,27 +320,30 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
               onRetry={editor.retry}
               onResolveConflict={editor.resolveConflict}
               onCursorChange={setCursor}
+              runDisabled={runDisabled}
+              runError={runError}
+              onRun={(file) => void runFile(file)}
             />
           ) : (
             <EmptyEditor />
           )}
-          {terminalOpen && <TerminalPanel projectId={project.id} onClose={() => setTerminalOpen(false)} />}
+          {terminalOpen && (
+            <TerminalPanel
+              projectId={project.id}
+              runRequest={terminalRunRequest}
+              onRunRequestHandled={acknowledgeRunRequest}
+              onClose={() => {
+                setTerminalOpen(false)
+                setTerminalRunRequest(null)
+              }}
+            />
+          )}
         </main>
       </div>
 
       <footer className="ide-statusbar">
         <EnvironmentStatusItem environment={environment} />
         <span className="statusbar-spacer" />
-        <button
-          type="button"
-          className="statusbar-item"
-          aria-pressed={terminalOpen}
-          disabled={environment.status !== 'running'}
-          title={environment.status === 'running' ? 'Toggle terminal' : 'Start the environment to use the terminal'}
-          onClick={() => setTerminalOpen((open) => !open)}
-        >
-          Terminal
-        </button>
         {active?.status === 'ready' && (
           <>
             {cursor && (
@@ -383,6 +468,9 @@ interface EditorPanelProps {
   onRetry: (path: string) => void
   onResolveConflict: (path: string, keepMine: boolean) => void
   onCursorChange: (position: CursorPosition) => void
+  runDisabled: boolean
+  runError: string | null
+  onRun: (file: OpenFile) => void
 }
 
 // US07: filele fișierelor deschise și editorul celui activ.
@@ -396,6 +484,9 @@ function EditorPanel({
   onRetry,
   onResolveConflict,
   onCursorChange,
+  runDisabled,
+  runError,
+  onRun,
 }: EditorPanelProps) {
   const openDocIds = files.map((file) => String(file.id))
   // Editorul rămâne montat cât timp e vreun fișier gata, ca fiecare să-și păstreze
@@ -410,45 +501,62 @@ function EditorPanel({
 
   return (
     <article className="file-view" aria-label="Editor">
-      <div className="editor-tabs" role="tablist" aria-label="Open files">
-        {files.map((file) => {
-          const isActive = file.path === active?.path
-          const modified = isDirty(file)
-          return (
-            <div
-              key={file.id}
-              className={`editor-tab${isActive ? ' is-active' : ''}${modified ? ' is-dirty' : ''}`}
-              // Middle click closes a tab, as in VS Code.
-              onAuxClick={(e) => {
-                if (e.button === 1) onClose(file)
-              }}
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                className="editor-tab-label"
-                title={file.path}
-                onClick={() => onActivate(file)}
+      <div className="editor-tabbar">
+        <div className="editor-tabs" role="tablist" aria-label="Open files">
+          {files.map((file) => {
+            const isActive = file.path === active?.path
+            const modified = isDirty(file)
+            return (
+              <div
+                key={file.id}
+                className={`editor-tab${isActive ? ' is-active' : ''}${modified ? ' is-dirty' : ''}`}
+                // Middle click closes a tab, as in VS Code.
+                onAuxClick={(e) => {
+                  if (e.button === 1) onClose(file)
+                }}
               >
-                <FileIcon className="editor-tab-icon" />
-                {file.name}
-                {modified && <span className="sr-only">(unsaved)</span>}
-              </button>
-              <button
-                type="button"
-                className="editor-tab-close"
-                aria-label={`Close ${file.name}`}
-                title={modified ? 'Unsaved changes. Close' : 'Close'}
-                onClick={() => onClose(file)}
-              >
-                <span className="editor-tab-dot" aria-hidden="true" />
-                <CloseIcon className="editor-tab-x" />
-              </button>
-            </div>
-          )
-        })}
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  className="editor-tab-label"
+                  title={file.path}
+                  onClick={() => onActivate(file)}
+                >
+                  <FileIcon className="editor-tab-icon" />
+                  {file.name}
+                  {modified && <span className="sr-only">(unsaved)</span>}
+                </button>
+                <button
+                  type="button"
+                  className="editor-tab-close"
+                  aria-label={`Close ${file.name}`}
+                  title={modified ? 'Unsaved changes. Close' : 'Close'}
+                  onClick={() => onClose(file)}
+                >
+                  <span className="editor-tab-dot" aria-hidden="true" />
+                  <CloseIcon className="editor-tab-x" />
+                </button>
+              </div>
+            )
+          })}
+        </div>
+        <button
+          type="button"
+          className="editor-run-button"
+          disabled={runDisabled}
+          title={runDisabled ? 'Open a file in a running environment to run it' : 'Run current file'}
+          onClick={() => active && onRun(active)}
+        >
+          <PlayIcon />
+          Run
+        </button>
       </div>
+      {runError && (
+        <div className="alert err alert-row" role="alert">
+          <span>{runError}</span>
+        </div>
+      )}
 
       {active && (
         <>

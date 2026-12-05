@@ -102,7 +102,6 @@ func BuildDeployment(req CreateWorkspaceRequest) *appsv1.Deployment {
 							ImagePullPolicy: corev1.PullNever,
 							Env: []corev1.EnvVar{
 								{Name: "HOME", Value: "/workspace"},
-								{Name: "GOCACHE", Value: "/workspace/.cache/go-build"},
 							},
 							Resources: runtimeResources(),
 
@@ -144,107 +143,6 @@ func BuildDeployment(req CreateWorkspaceRequest) *appsv1.Deployment {
 		},
 	}
 }
-
-// functia pt k3s
-// func BuildDeployment(req CreateWorkspaceRequest) *appsv1.Deployment {
-// 	replicas := int32(1)
-
-// 	return &appsv1.Deployment{
-// 		ObjectMeta: metav1.ObjectMeta{
-// 			Name:   req.WorkspaceID,
-// 			Labels: workspaceLabels(req),
-// 		},
-
-// 		Spec: appsv1.DeploymentSpec{
-// 			Replicas: &replicas,
-
-// 			Selector: &metav1.LabelSelector{
-// 				MatchLabels: map[string]string{
-// 					"workspace-id": req.WorkspaceID,
-// 				},
-// 			},
-
-// 			Template: corev1.PodTemplateSpec{
-// 				ObjectMeta: metav1.ObjectMeta{
-// 					Labels: workspaceLabels(req),
-// 				},
-
-// 				Spec: corev1.PodSpec{
-// 					// The runtime's "sleep infinity" ignores SIGTERM; don't wait
-// 					// the default 30 s for it when the workspace stops.
-// 					TerminationGracePeriodSeconds: int64Ptr(5),
-
-// 					// User code runs here: no Kubernetes API token in the pod.
-// 					AutomountServiceAccountToken: boolPtr(false),
-// 					// Skip the env vars Kubernetes adds for every Service in the
-// 					// namespace; each workspace adds a Service, so they keep growing.
-// 					EnableServiceLinks: boolPtr(false),
-
-// 					SecurityContext: &corev1.PodSecurityContext{
-// 						FSGroup:             int64Ptr(1000),
-// 						FSGroupChangePolicy: fsGroupChangePolicyPtr(corev1.FSGroupChangeOnRootMismatch),
-// 					},
-
-// 					Volumes: []corev1.Volume{
-// 						{
-// 							Name: "workspace",
-// 							VolumeSource: corev1.VolumeSource{
-// 								PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
-// 									ClaimName: pvcName(req.WorkspaceID),
-// 								},
-// 							},
-// 						},
-// 					},
-
-// 					Containers: []corev1.Container{
-// 						{
-// 							Name:            "workspace-runtime",
-// 							Image:           workspaceRuntimeImage(),
-// 							ImagePullPolicy: corev1.PullNever,
-
-// 							Env: []corev1.EnvVar{
-// 								{Name: "HOME", Value: "/workspace"},
-// 								{Name: "GOCACHE", Value: "/workspace/.cache/go-build"},
-// 							},
-
-// 							SecurityContext: &corev1.SecurityContext{
-// 								RunAsUser:    int64Ptr(1000),
-// 								RunAsGroup:   int64Ptr(1000),
-// 								RunAsNonRoot: boolPtr(true),
-// 							},
-
-// 							VolumeMounts: []corev1.VolumeMount{
-// 								{
-// 									Name:      "workspace",
-// 									MountPath: "/workspace",
-// 								},
-// 							},
-// 						},
-
-// 						{
-// 							Name:            "file-agent",
-// 							Image:           fileAgentImage(),
-// 							ImagePullPolicy: corev1.PullNever,
-
-// 							SecurityContext: &corev1.SecurityContext{
-// 								RunAsUser:    int64Ptr(1000),
-// 								RunAsGroup:   int64Ptr(1000),
-// 								RunAsNonRoot: boolPtr(true),
-// 							},
-
-// 							VolumeMounts: []corev1.VolumeMount{
-// 								{
-// 									Name:      "workspace",
-// 									MountPath: "/workspace",
-// 								},
-// 							},
-// 						},
-// 					},
-// 				},
-// 			},
-// 		},
-// 	}
-// }
 
 // Labels for everything a workspace consists of. A new map each time, so
 // callers can't change each other's.

@@ -301,7 +301,8 @@ export function useOpenFiles(projectId: string) {
   const save = useCallback(
     async (path: string) => {
       const file = filesRef.current.find((f) => f.path === path)
-      if (!file || file.status !== 'ready' || file.saving || !isDirty(file)) return
+      if (!file || file.status !== 'ready' || file.saving) return false
+      if (!isDirty(file)) return true
       const { id, content } = file
       update(id, { saving: true, saveError: null })
       try {
@@ -311,14 +312,17 @@ export function useOpenFiles(projectId: string) {
         // renunțat între timp; altfel ar reînvia ce a aruncat sau ar șterge copia
         // unei file redeschise pentru aceeași cale.
         const now = filesRef.current.find((f) => f.id === id)
+        const contentUnchanged = now?.content === content
         if (alive.current && now && !discardedIds.current.has(id)) {
           // Ce s-a scris între timp rămâne nesalvat, cu noua versiune ca bază.
           if (now.content !== content) scheduleDraft(path, { baseHash: savedHash, content: now.content })
           else dropDrafts((p) => p === path)
         }
         update(id, { saving: false, saved: content, savedHash, restored: false })
+        return contentUnchanged
       } catch (err) {
         update(id, { saving: false, saveError: errorMessage(err) })
+        return false
       }
     },
     [projectId, update, dropDrafts, scheduleDraft],
