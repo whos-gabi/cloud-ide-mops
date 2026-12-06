@@ -42,6 +42,12 @@ export async function shareProject(req: Request, res: Response): Promise<void> {
   res.json({ project: toProjectView(project) })
 }
 
+// DELETE /api/projects/:projectId/share
+export async function revokeShareProject(req: Request, res: Response): Promise<void> {
+  const project = await projectService.revokeShareLink(req.user!.id, String(req.params.projectId))
+  res.json({ project: toProjectView(project) })
+}
+
 // GET /api/shared/:token
 export async function getSharedProject(req: Request, res: Response): Promise<void> {
   const project = await projectService.getByShareToken(String(req.params.token))

@@ -149,6 +149,15 @@ export class ProjectService {
     return this.getOwned(userId, projectId)
   }
 
+  // US20 / RF10. Revokes any active share link for the project.
+  async revokeShareLink(userId: string, projectId: string): Promise<Project> {
+    const project = await this.getOwned(userId, projectId)
+    await runInTransaction(async (manager) => {
+      await projectRepository.setShareToken(project.id, null, manager)
+    })
+    return this.getOwned(userId, projectId)
+  }
+
   // RF10. Public lookup by share token (404 if missing or invalid).
   async getByShareToken(shareToken: string): Promise<Project> {
     if (!shareToken || shareToken.length > 64) {

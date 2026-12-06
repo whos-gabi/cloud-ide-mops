@@ -31,6 +31,11 @@ export const projectsApi = {
       method: 'POST',
     }),
 
+  revokeShare: (projectId: string) =>
+    apiRequest<{ project: Project }>(`/projects/${encodeURIComponent(projectId)}/share`, {
+      method: 'DELETE',
+    }),
+
   getShared: (token: string) =>
     apiRequest<{ project: Omit<Project, 'shareToken' | 'status'> }>(
       `/shared/${encodeURIComponent(token)}`,

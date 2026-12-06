@@ -73,6 +73,7 @@ export function ProjectList({
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const [sharingId, setSharingId] = useState<string | null>(null)
+  const [revokingId, setRevokingId] = useState<string | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [shareError, setShareError] = useState<{ projectId: string; message: string } | null>(null)
 
@@ -83,8 +84,11 @@ export function ProjectList({
     }, 2500)
   }
 
+  const isBusyRow = (projectId: string) =>
+    renameSaving || sharingId === projectId || revokingId === projectId
+
   const handleGenerateAndCopyShareLink = async (project: Project) => {
-    if (sharingId || renameSaving) return
+    if (sharingId || revokingId || renameSaving) return
     setSharingId(project.id)
     setShareError(null)
     try {
@@ -112,6 +116,21 @@ export function ProjectList({
         projectId: project.id,
         message: 'Could not copy the share link to clipboard.',
       })
+    }
+  }
+
+  const handleRevokeShareLink = async (project: Project) => {
+    if (sharingId || revokingId || renameSaving) return
+    setRevokingId(project.id)
+    setShareError(null)
+    try {
+      const { project: updated } = await projectsApi.revokeShare(project.id)
+      onRenamed(updated)
+      setCopiedId((current) => (current === project.id ? null : current))
+    } catch (err) {
+      setShareError({ projectId: project.id, message: errorMessage(err) })
+    } finally {
+      setRevokingId(null)
     }
   }
 
@@ -211,7 +230,7 @@ export function ProjectList({
                             ? 'Regenerate and copy share link'
                             : 'Generate and copy share link'
                       }
-                      disabled={renameSaving || sharingId === project.id}
+                      disabled={isBusyRow(project.id)}
                       onClick={() => void handleGenerateAndCopyShareLink(project)}
                     >
                       {sharingId === project.id
@@ -225,7 +244,7 @@ export function ProjectList({
                       className="icon-action"
                       aria-label={`Rename project ${project.name}`}
                       title="Rename"
-                      disabled={renameSaving || sharingId === project.id}
+                      disabled={isBusyRow(project.id)}
                       onClick={() => setRenamingId(project.id)}
                     >
                       <PencilIcon />
@@ -235,7 +254,7 @@ export function ProjectList({
                       className="icon-action is-danger"
                       aria-label={`Delete project ${project.name}`}
                       title="Delete"
-                      disabled={renameSaving || sharingId === project.id}
+                      disabled={isBusyRow(project.id)}
                       onClick={() => setPendingDelete(project)}
                     >
                       <TrashIcon />
@@ -255,9 +274,18 @@ export function ProjectList({
                     <button
                       type="button"
                       className="btn-secondary"
+                      disabled={isBusyRow(project.id)}
                       onClick={() => void handleCopyExistingLink(project)}
                     >
                       {copiedId === project.id ? 'Copied' : 'Copy'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={isBusyRow(project.id)}
+                      onClick={() => void handleRevokeShareLink(project)}
+                    >
+                      {revokingId === project.id ? 'Revoking…' : 'Revoke'}
                     </button>
                   </div>
                 )}
