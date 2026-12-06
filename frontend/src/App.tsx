@@ -18,6 +18,7 @@ import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
 import { ProjectPage } from './pages/ProjectPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { SharedProjectPage } from './pages/SharedProjectPage'
 
 // Router „de date” (createBrowserRouter), nu <BrowserRouter>: doar așa merge
 // useBlocker, cu care editorul (US07) cere confirmare înainte să pleci din
@@ -29,6 +30,8 @@ const router = createBrowserRouter(
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
       </Route>
+
+      <Route path="/share/:token" element={<SharedProjectPage />} />
 
       <Route element={<ProtectedRoute />}>
         <Route path="/dashboard" element={<DashboardPage />} />

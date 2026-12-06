@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { WorkspaceManagerError, workspaceManager } from '../clients/workspace-manager.client.js'
 import { config } from '../config/config.js'
@@ -127,6 +127,38 @@ export class ProjectService {
       }
       await sleep(retryIntervalMs)
     }
+  }
+
+  // RF10. Generates a cryptographically random token and replaces any previous
+  // active link so the project has at most one active share link.
+  async generateShareLink(userId: string, projectId: string): Promise<Project> {
+    const project = await this.getOwned(userId, projectId)
+    const token = randomBytes(24).toString('base64url')
+
+    try {
+      await runInTransaction(async (manager) => {
+        await projectRepository.setShareToken(project.id, token, manager)
+      })
+    } catch (err) {
+      if (isUniqueViolation(err, 'UQ_projects_shareToken')) {
+        throw new HttpError(409, 'SHARE_TOKEN_CONFLICT', 'Could not generate a unique share link. Try again.')
+      }
+      throw err
+    }
+
+    return this.getOwned(userId, projectId)
+  }
+
+  // RF10. Public lookup by share token (404 if missing or invalid).
+  async getByShareToken(shareToken: string): Promise<Project> {
+    if (!shareToken || shareToken.length > 64) {
+      throw new HttpError(404, 'PROJECT_NOT_FOUND', 'Shared project not found.')
+    }
+    const project = await projectRepository.findByShareToken(shareToken)
+    if (!project) {
+      throw new HttpError(404, 'PROJECT_NOT_FOUND', 'Shared project not found.')
+    }
+    return project
   }
 }
 

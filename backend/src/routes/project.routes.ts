@@ -14,6 +14,7 @@ import {
   getProject,
   listProjects,
   renameProject,
+  shareProject,
 } from '../controllers/project.controller.js'
 import { requireAuth } from '../middleware/require-auth.js'
 import { MAX_EDITOR_FILE_BYTES } from '../services/file.service.js'
@@ -40,3 +41,4 @@ projectRouter.put(
 projectRouter.get('/:projectId/environment', getEnvironment)
 projectRouter.post('/:projectId/environment/start', startEnvironment)
 projectRouter.delete('/:projectId/environment', deleteEnvironment)
+projectRouter.post('/:projectId/share', shareProject)

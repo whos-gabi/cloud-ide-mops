@@ -73,6 +73,23 @@ export class ProjectRepository {
       .getRawMany()
     return new Map(rows.map((row) => [row.userId, Number(row.count)]))
   }
+
+  async setShareToken(
+    id: string,
+    shareToken: string | null,
+    manager: EntityManager = dataSource.manager,
+  ): Promise<void> {
+    await manager
+      .createQueryBuilder()
+      .update(Project)
+      .set({ shareToken })
+      .where('id = :id', { id })
+      .execute()
+  }
+
+  async findByShareToken(shareToken: string): Promise<Project | null> {
+    return dataSource.getRepository(Project).findOneBy({ shareToken })
+  }
 }
 
 export const projectRepository = new ProjectRepository()

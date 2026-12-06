@@ -33,6 +33,27 @@ function formatDateTime(iso: string) {
 const errorMessage = (err: unknown) =>
   err instanceof ApiError ? err.message : 'Could not reach the server.'
 
+function buildShareUrl(shareToken: string): string {
+  return `${window.location.origin}/share/${encodeURIComponent(shareToken)}`
+}
+
+async function copyToClipboard(text: string): Promise<void> {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text)
+    return
+  }
+
+  const textarea = document.createElement('textarea')
+  textarea.value = text
+  textarea.setAttribute('readonly', '')
+  textarea.style.position = 'fixed'
+  textarea.style.opacity = '0'
+  document.body.appendChild(textarea)
+  textarea.select()
+  document.execCommand('copy')
+  document.body.removeChild(textarea)
+}
+
 export function ProjectList({
   projects,
   status,
@@ -51,6 +72,49 @@ export function ProjectList({
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
+  const [sharingId, setSharingId] = useState<string | null>(null)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [shareError, setShareError] = useState<{ projectId: string; message: string } | null>(null)
+
+  const markCopied = (projectId: string) => {
+    setCopiedId(projectId)
+    window.setTimeout(() => {
+      setCopiedId((current) => (current === projectId ? null : current))
+    }, 2500)
+  }
+
+  const handleGenerateAndCopyShareLink = async (project: Project) => {
+    if (sharingId || renameSaving) return
+    setSharingId(project.id)
+    setShareError(null)
+    try {
+      const { project: updated } = await projectsApi.share(project.id)
+      onRenamed(updated)
+      if (updated.shareToken) {
+        await copyToClipboard(buildShareUrl(updated.shareToken))
+        markCopied(project.id)
+      }
+    } catch (err) {
+      setShareError({ projectId: project.id, message: errorMessage(err) })
+    } finally {
+      setSharingId(null)
+    }
+  }
+
+  const handleCopyExistingLink = async (project: Project) => {
+    if (!project.shareToken) return
+    setShareError(null)
+    try {
+      await copyToClipboard(buildShareUrl(project.shareToken))
+      markCopied(project.id)
+    } catch {
+      setShareError({
+        projectId: project.id,
+        message: 'Could not copy the share link to clipboard.',
+      })
+    }
+  }
+
   const cancelDelete = () => {
     setPendingDelete(null)
     setDeleteError(null)
@@ -63,6 +127,9 @@ export function ProjectList({
     try {
       await projectsApi.remove(pendingDelete.id)
       onDeleted(pendingDelete.id)
+      if (shareError?.projectId === pendingDelete.id) {
+        setShareError(null)
+      }
       setPendingDelete(null)
     } catch (err) {
       // Proiectul a dispărut deja (ex. șters din alt tab): îl scoatem și din listă.
@@ -130,29 +197,76 @@ export function ProjectList({
               </li>
             ) : (
               <li key={project.id} className="project-item">
-                <ProjectRow project={project} isNew={project.id === recentId} />
-                <div className="project-actions">
-                  <button
-                    type="button"
-                    className="icon-action"
-                    aria-label={`Rename project ${project.name}`}
-                    title="Rename"
-                    disabled={renameSaving}
-                    onClick={() => setRenamingId(project.id)}
-                  >
-                    <PencilIcon />
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-action is-danger"
-                    aria-label={`Delete project ${project.name}`}
-                    title="Delete"
-                    disabled={renameSaving}
-                    onClick={() => setPendingDelete(project)}
-                  >
-                    <TrashIcon />
-                  </button>
+                <div className="project-item-main">
+                  <ProjectRow project={project} isNew={project.id === recentId} />
+                  <div className="project-actions">
+                    <button
+                      type="button"
+                      className="icon-action"
+                      aria-label={`Share project ${project.name}`}
+                      title={
+                        copiedId === project.id
+                          ? 'Link copied'
+                          : project.shareToken
+                            ? 'Regenerate and copy share link'
+                            : 'Generate and copy share link'
+                      }
+                      disabled={renameSaving || sharingId === project.id}
+                      onClick={() => void handleGenerateAndCopyShareLink(project)}
+                    >
+                      {sharingId === project.id
+                        ? '…'
+                        : copiedId === project.id
+                          ? 'Copied'
+                          : 'Share'}
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-action"
+                      aria-label={`Rename project ${project.name}`}
+                      title="Rename"
+                      disabled={renameSaving || sharingId === project.id}
+                      onClick={() => setRenamingId(project.id)}
+                    >
+                      <PencilIcon />
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-action is-danger"
+                      aria-label={`Delete project ${project.name}`}
+                      title="Delete"
+                      disabled={renameSaving || sharingId === project.id}
+                      onClick={() => setPendingDelete(project)}
+                    >
+                      <TrashIcon />
+                    </button>
+                  </div>
                 </div>
+
+                {project.shareToken && (
+                  <div className="share-link-row">
+                    <input
+                      type="text"
+                      readOnly
+                      value={buildShareUrl(project.shareToken)}
+                      aria-label={`Share link for ${project.name}`}
+                      onFocus={(e) => e.currentTarget.select()}
+                    />
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => void handleCopyExistingLink(project)}
+                    >
+                      {copiedId === project.id ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                )}
+
+                {shareError?.projectId === project.id && (
+                  <p className="field-error" role="alert">
+                    {shareError.message}
+                  </p>
+                )}
               </li>
             ),
           )}

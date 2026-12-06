@@ -25,4 +25,14 @@ export const projectsApi = {
   // Șterge proiectul, fișierele și mediul lui de lucru.
   remove: (projectId: string) =>
     apiRequest<void>(`/projects/${encodeURIComponent(projectId)}`, { method: 'DELETE' }),
+
+  share: (projectId: string) =>
+    apiRequest<{ project: Project }>(`/projects/${encodeURIComponent(projectId)}/share`, {
+      method: 'POST',
+    }),
+
+  getShared: (token: string) =>
+    apiRequest<{ project: Omit<Project, 'shareToken' | 'status'> }>(
+      `/shared/${encodeURIComponent(token)}`,
+    ),
 }
