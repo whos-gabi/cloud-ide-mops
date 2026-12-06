@@ -352,6 +352,7 @@ describe('GET /api/admin/users/:userId/workspaces', () => {
       'id',
       'language',
       'name',
+      'shareToken',
       'status',
       'updatedAt',
     ])
