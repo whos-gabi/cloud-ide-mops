@@ -6,7 +6,7 @@ import type { ProjectsStatus } from '../hooks/useProjects'
 import { PROJECT_NAME_MAX_LENGTH, findLanguage, type Project } from '../types/project'
 import { ConfirmDialog } from './ConfirmDialog'
 import { EnvironmentBadge } from './EnvironmentBadge'
-import { PencilIcon, TrashIcon } from './icons'
+import { LinkIcon, PencilIcon, TrashIcon } from './icons'
 
 interface ProjectListProps {
   projects: Project[]
@@ -17,6 +17,7 @@ interface ProjectListProps {
   // Lista goală are un buton care duce la formularul de creare.
   onCreateClick: () => void
   onRenamed: (project: Project) => void
+  onShared: (project: Project) => void
   onDeleted: (projectId: string) => void
 }
 
@@ -62,6 +63,7 @@ export function ProjectList({
   onRetry,
   onCreateClick,
   onRenamed,
+  onShared,
   onDeleted,
 }: ProjectListProps) {
   const [renamingId, setRenamingId] = useState<string | null>(null)
@@ -73,6 +75,8 @@ export function ProjectList({
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const [sharingId, setSharingId] = useState<string | null>(null)
+  // Linkul apare doar la cerere, sub un singur proiect odată.
+  const [openShareId, setOpenShareId] = useState<string | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [shareError, setShareError] = useState<{ projectId: string; message: string } | null>(null)
 
@@ -81,24 +85,6 @@ export function ProjectList({
     window.setTimeout(() => {
       setCopiedId((current) => (current === projectId ? null : current))
     }, 2500)
-  }
-
-  const handleGenerateAndCopyShareLink = async (project: Project) => {
-    if (sharingId || renameSaving) return
-    setSharingId(project.id)
-    setShareError(null)
-    try {
-      const { project: updated } = await projectsApi.share(project.id)
-      onRenamed(updated)
-      if (updated.shareToken) {
-        await copyToClipboard(buildShareUrl(updated.shareToken))
-        markCopied(project.id)
-      }
-    } catch (err) {
-      setShareError({ projectId: project.id, message: errorMessage(err) })
-    } finally {
-      setSharingId(null)
-    }
   }
 
   const handleCopyExistingLink = async (project: Project) => {
@@ -112,6 +98,35 @@ export function ProjectList({
         projectId: project.id,
         message: 'Could not copy the share link to clipboard.',
       })
+    }
+  }
+
+  const handleGenerateAndCopyShareLink = async (project: Project) => {
+    if (openShareId === project.id) {
+      setOpenShareId(null)
+      return
+    }
+    // Are deja link: îl copiem pe același, altfel cei care îl au ar pierde accesul.
+    if (project.shareToken) {
+      setOpenShareId(project.id)
+      return handleCopyExistingLink(project)
+    }
+    if (sharingId || renameSaving) return
+    setSharingId(project.id)
+    setShareError(null)
+    try {
+      const { project: updated } = await projectsApi.share(project.id)
+      onShared(updated)
+      // Deschis înainte de copiere: dacă browserul refuză copierea, linkul e la vedere.
+      setOpenShareId(project.id)
+      if (updated.shareToken) {
+        await copyToClipboard(buildShareUrl(updated.shareToken))
+        markCopied(project.id)
+      }
+    } catch (err) {
+      setShareError({ projectId: project.id, message: errorMessage(err) })
+    } finally {
+      setSharingId(null)
     }
   }
 
@@ -196,29 +211,28 @@ export function ProjectList({
                 />
               </li>
             ) : (
-              <li key={project.id} className="project-item">
-                <div className="project-item-main">
+              <li key={project.id} className="project-entry">
+                <div className="project-item">
                   <ProjectRow project={project} isNew={project.id === recentId} />
                   <div className="project-actions">
                     <button
                       type="button"
-                      className="icon-action"
+                      className={`icon-action${project.shareToken ? ' is-shared' : ''}`}
                       aria-label={`Share project ${project.name}`}
+                      aria-expanded={openShareId === project.id}
                       title={
                         copiedId === project.id
                           ? 'Link copied'
-                          : project.shareToken
-                            ? 'Regenerate and copy share link'
-                            : 'Generate and copy share link'
+                          : openShareId === project.id
+                            ? 'Hide share link'
+                            : project.shareToken
+                              ? 'Show and copy share link'
+                              : 'Generate and copy share link'
                       }
                       disabled={renameSaving || sharingId === project.id}
                       onClick={() => void handleGenerateAndCopyShareLink(project)}
                     >
-                      {sharingId === project.id
-                        ? '…'
-                        : copiedId === project.id
-                          ? 'Copied'
-                          : 'Share'}
+                      <LinkIcon />
                     </button>
                     <button
                       type="button"
@@ -243,7 +257,7 @@ export function ProjectList({
                   </div>
                 </div>
 
-                {project.shareToken && (
+                {project.shareToken && openShareId === project.id && (
                   <div className="share-link-row">
                     <input
                       type="text"

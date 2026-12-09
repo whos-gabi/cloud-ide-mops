@@ -57,9 +57,24 @@ export function useProjects() {
     ])
   }, [])
 
+  // Partajarea nu modifică proiectul, așa că rămâne pe loc în listă.
+  const replaceProject = useCallback((project: Project) => {
+    setProjects((prev) => prev.map((p) => (p.id === project.id ? { ...p, ...project } : p)))
+  }, [])
+
   const removeProject = useCallback((projectId: string) => {
     setProjects((prev) => prev.filter((p) => p.id !== projectId))
   }, [])
 
-  return { projects, status, error, recentId, reload, addProject, updateProject, removeProject }
+  return {
+    projects,
+    status,
+    error,
+    recentId,
+    reload,
+    addProject,
+    updateProject,
+    replaceProject,
+    removeProject,
+  }
 }

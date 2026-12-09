@@ -532,6 +532,15 @@ body {
   background: rgba(239, 68, 68, 0.12);
 }
 
+/* US19: proiectul are link de partajare activ. */
+.icon-action.is-shared {
+  color: #60a5fa;
+}
+
+.icon-action[aria-expanded='true'] {
+  background: var(--bg-subtle);
+}
+
 .icon-action:focus-visible {
   outline: none;
   border-color: var(--border-focus);
@@ -545,12 +554,21 @@ body {
   padding: 0.55rem;
 }
 
-.rename-row {
+/* US19: linkul de partajare apare sub rândul proiectului. */
+.project-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.rename-row,
+.share-link-row {
   display: flex;
   gap: 0.4rem;
 }
 
-.rename-row input {
+.rename-row input,
+.share-link-row input {
   flex: 1;
   min-width: 0;
   background: var(--bg-subtle);
@@ -562,7 +580,8 @@ body {
   font-size: 0.875rem;
 }
 
-.rename-row input:focus {
+.rename-row input:focus,
+.share-link-row input:focus {
   outline: none;
   border-color: var(--border-focus);
 }
@@ -574,7 +593,8 @@ body {
   font-size: 0.825rem;
 }
 
-.rename-row .btn-secondary {
+.rename-row .btn-secondary,
+.share-link-row .btn-secondary {
   padding: 0.45rem 0.75rem;
   font-size: 0.825rem;
 }
@@ -993,6 +1013,19 @@ a.project-row:focus-visible {
 /* Cardurile cu un singur mesaj au textul scurt: le dăm lățimea formularelor. */
 .layout.layout-message {
   width: min(440px, calc(100vw - 3rem));
+}
+
+/* US19: numele proiectului partajat, cu limbajul în dreapta. */
+.shared-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.shared-title .card-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- Fereastra de confirmare ---------- */

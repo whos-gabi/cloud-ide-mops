@@ -129,10 +129,11 @@ export class ProjectService {
     }
   }
 
-  // RF10. Generates a cryptographically random token and replaces any previous
-  // active link so the project has at most one active share link.
+  // RF10. Creates the project's share link from a cryptographically random token.
+  // If it already has one, returns it: a new one would cut off whoever has the old one.
   async generateShareLink(userId: string, projectId: string): Promise<Project> {
     const project = await this.getOwned(userId, projectId)
+    if (project.shareToken) return project
     const token = randomBytes(24).toString('base64url')
 
     try {
