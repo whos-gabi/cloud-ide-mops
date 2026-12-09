@@ -75,6 +75,7 @@ export function ProjectList({
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const [sharingId, setSharingId] = useState<string | null>(null)
+  const [revokingId, setRevokingId] = useState<string | null>(null)
   // Linkul apare doar la cerere, sub un singur proiect odată.
   const [openShareId, setOpenShareId] = useState<string | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
@@ -86,6 +87,9 @@ export function ProjectList({
       setCopiedId((current) => (current === projectId ? null : current))
     }, 2500)
   }
+
+  const isBusyRow = (projectId: string) =>
+    renameSaving || sharingId === projectId || revokingId === projectId
 
   const handleCopyExistingLink = async (project: Project) => {
     if (!project.shareToken) return
@@ -111,7 +115,7 @@ export function ProjectList({
       setOpenShareId(project.id)
       return handleCopyExistingLink(project)
     }
-    if (sharingId || renameSaving) return
+    if (sharingId || revokingId || renameSaving) return
     setSharingId(project.id)
     setShareError(null)
     try {
@@ -127,6 +131,23 @@ export function ProjectList({
       setShareError({ projectId: project.id, message: errorMessage(err) })
     } finally {
       setSharingId(null)
+    }
+  }
+
+  const handleRevokeShareLink = async (project: Project) => {
+    if (sharingId || revokingId || renameSaving) return
+    setRevokingId(project.id)
+    setShareError(null)
+    try {
+      const { project: updated } = await projectsApi.revokeShare(project.id)
+      onShared(updated)
+      // Închidem rândul: altfel primul click pe Share după revocare doar l-ar „închide”.
+      setOpenShareId(null)
+      setCopiedId((current) => (current === project.id ? null : current))
+    } catch (err) {
+      setShareError({ projectId: project.id, message: errorMessage(err) })
+    } finally {
+      setRevokingId(null)
     }
   }
 
@@ -229,7 +250,7 @@ export function ProjectList({
                               ? 'Show and copy share link'
                               : 'Generate and copy share link'
                       }
-                      disabled={renameSaving || sharingId === project.id}
+                      disabled={isBusyRow(project.id)}
                       onClick={() => void handleGenerateAndCopyShareLink(project)}
                     >
                       <LinkIcon />
@@ -239,7 +260,7 @@ export function ProjectList({
                       className="icon-action"
                       aria-label={`Rename project ${project.name}`}
                       title="Rename"
-                      disabled={renameSaving || sharingId === project.id}
+                      disabled={isBusyRow(project.id)}
                       onClick={() => setRenamingId(project.id)}
                     >
                       <PencilIcon />
@@ -249,7 +270,7 @@ export function ProjectList({
                       className="icon-action is-danger"
                       aria-label={`Delete project ${project.name}`}
                       title="Delete"
-                      disabled={renameSaving || sharingId === project.id}
+                      disabled={isBusyRow(project.id)}
                       onClick={() => setPendingDelete(project)}
                     >
                       <TrashIcon />
@@ -269,9 +290,18 @@ export function ProjectList({
                     <button
                       type="button"
                       className="btn-secondary"
+                      disabled={isBusyRow(project.id)}
                       onClick={() => void handleCopyExistingLink(project)}
                     >
                       {copiedId === project.id ? 'Copied' : 'Copy'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={isBusyRow(project.id)}
+                      onClick={() => void handleRevokeShareLink(project)}
+                    >
+                      {revokingId === project.id ? 'Revoking…' : 'Revoke'}
                     </button>
                   </div>
                 )}

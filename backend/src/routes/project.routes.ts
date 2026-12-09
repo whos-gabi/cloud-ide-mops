@@ -14,6 +14,7 @@ import {
   getProject,
   listProjects,
   renameProject,
+  revokeShareProject,
   shareProject,
 } from '../controllers/project.controller.js'
 import { requireAuth } from '../middleware/require-auth.js'
@@ -42,3 +43,4 @@ projectRouter.get('/:projectId/environment', getEnvironment)
 projectRouter.post('/:projectId/environment/start', startEnvironment)
 projectRouter.delete('/:projectId/environment', deleteEnvironment)
 projectRouter.post('/:projectId/share', shareProject)
+projectRouter.delete('/:projectId/share', revokeShareProject)

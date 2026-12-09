@@ -45,7 +45,7 @@ export function SharedProjectPage() {
       .catch((err: unknown) => {
         if (!active) return
         if (err instanceof ApiError && err.status === 404) {
-          setError('This share link is invalid or has been replaced.')
+          setError('This share link has been revoked or is no longer available.')
         } else {
           setError(err instanceof ApiError ? err.message : 'Could not load shared project.')
         }

@@ -1,4 +1,4 @@
-// US19 · Generare link de partajare
+// US19 · Generare link de partajare, US20 · Revocare link de partajare
 import assert from 'node:assert/strict'
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
 import { config } from '../src/config/config.js'
@@ -54,6 +54,11 @@ async function newProject(owner?: TestUser): Promise<TestProject> {
 
 async function share(project: TestProject, as: TestUser | null = project.owner) {
   const res = await call(as, 'POST', `/api/projects/${project.id}/share`)
+  return { status: res.status, body: await res.json() }
+}
+
+async function revoke(project: TestProject, as: TestUser | null = project.owner) {
+  const res = await call(as, 'DELETE', `/api/projects/${project.id}/share`)
   return { status: res.status, body: await res.json() }
 }
 
@@ -125,6 +130,50 @@ describe('POST /api/projects/:projectId/share', () => {
     assert.equal((await share(project, await loggedIn())).status, 404)
     const row = await dataSource.getRepository(Project).findOneByOrFail({ id: project.id })
     assert.equal(row.shareToken, null)
+  })
+})
+
+describe('DELETE /api/projects/:projectId/share', () => {
+  it('turns the link off, and sharing again gives a different one', async () => {
+    const project = await newProject()
+    const old = (await share(project)).body.project.shareToken
+
+    const revoked = await revoke(project)
+
+    assert.equal(revoked.status, 200)
+    assert.equal(revoked.body.project.shareToken, null)
+    assert.equal((await openShared(old)).status, 404)
+    const fresh = (await share(project)).body.project.shareToken
+    assert.notEqual(fresh, old)
+    assert.equal((await openShared(fresh)).status, 200)
+    assert.equal((await openShared(old)).status, 404)
+  })
+
+  it('does not count as an edit of the project', async () => {
+    const project = await newProject()
+    await share(project)
+
+    const { body } = await revoke(project)
+
+    assert.equal(body.project.updatedAt, project.updatedAt)
+  })
+
+  it('does nothing when the project is not shared', async () => {
+    const project = await newProject()
+
+    const { status, body } = await revoke(project)
+
+    assert.equal(status, 200)
+    assert.equal(body.project.shareToken, null)
+  })
+
+  it('works only for the owner', async () => {
+    const project = await newProject()
+    const token = (await share(project)).body.project.shareToken
+
+    assert.equal((await revoke(project, null)).status, 401)
+    assert.equal((await revoke(project, await loggedIn())).status, 404)
+    assert.equal((await openShared(token)).status, 200)
   })
 })
 
