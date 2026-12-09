@@ -6,6 +6,7 @@ export interface Project {
   id: string
   name: string
   language: Language
+  shareToken?: string | null
   createdAt: string
   updatedAt: string
   /**

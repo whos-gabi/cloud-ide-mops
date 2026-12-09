@@ -17,6 +17,7 @@ export type Language = (typeof LANGUAGES)[number]
 
 @Entity('projects')
 @Unique('UQ_projects_workspaceId', ['workspaceId'])
+@Unique('UQ_projects_shareToken', ['shareToken'])
 @Check('CHK_projects_language', `"language" IN ('python', 'javascript', 'java', 'cpp')`)
 // Unique on ("userId", lower("name")): TypeORM can't describe an index on an
 // expression, so the migration creates it and schema sync leaves it alone.
@@ -47,4 +48,8 @@ export class Project {
 
   @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt!: Date
+
+  // At most one active share token per project; null when not shared.
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  shareToken!: string | null
 }

@@ -35,3 +35,23 @@ export async function deleteProject(req: Request, res: Response): Promise<void> 
   await projectService.delete(req.user!.id, String(req.params.projectId))
   res.status(204).end()
 }
+
+// POST /api/projects/:projectId/share
+export async function shareProject(req: Request, res: Response): Promise<void> {
+  const project = await projectService.generateShareLink(req.user!.id, String(req.params.projectId))
+  res.json({ project: toProjectView(project) })
+}
+
+// GET /api/shared/:token
+export async function getSharedProject(req: Request, res: Response): Promise<void> {
+  const project = await projectService.getByShareToken(String(req.params.token))
+  res.json({
+    project: {
+      id: project.id,
+      name: project.name,
+      language: project.language,
+      createdAt: project.createdAt.toISOString(),
+      updatedAt: project.updatedAt.toISOString(),
+    },
+  })
+}

@@ -80,7 +80,7 @@ describe('POST /api/projects', () => {
 
       assert.equal(res.status, 201)
       const { project } = await res.json()
-      assert.deepEqual(Object.keys(project).sort(), ['createdAt', 'id', 'language', 'name', 'updatedAt'])
+      assert.deepEqual(Object.keys(project).sort(), ['createdAt', 'id', 'language', 'name', 'shareToken', 'updatedAt'])
       assert.equal(project.name, `Proiect ${language}`)
       assert.equal(project.language, language)
 

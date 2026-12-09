@@ -6,6 +6,7 @@ export interface ProjectView {
   id: string
   name: string
   language: Language
+  shareToken: string | null
   createdAt: string
   updatedAt: string
 }
@@ -15,6 +16,7 @@ export function toProjectView(project: Project): ProjectView {
     id: project.id,
     name: project.name,
     language: project.language,
+    shareToken: project.shareToken ?? null,
     createdAt: project.createdAt.toISOString(),
     updatedAt: project.updatedAt.toISOString(),
   }
