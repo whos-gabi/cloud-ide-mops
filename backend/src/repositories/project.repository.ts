@@ -82,7 +82,8 @@ export class ProjectRepository {
     await manager
       .createQueryBuilder()
       .update(Project)
-      .set({ shareToken })
+      // Keeps "updatedAt": sharing doesn't change the project, so it stays in place in the list.
+      .set({ shareToken, updatedAt: () => '"updatedAt"' })
       .where('id = :id', { id })
       .execute()
   }
