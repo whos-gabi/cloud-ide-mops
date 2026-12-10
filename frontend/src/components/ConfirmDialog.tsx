@@ -5,6 +5,7 @@ interface ConfirmDialogProps {
   title: ReactNode
   message: ReactNode
   confirmLabel: string
+  cancelLabel?: string
   busyLabel: string
   busy: boolean
   error: string | null
@@ -20,6 +21,7 @@ export function ConfirmDialog({
   title,
   message,
   confirmLabel,
+  cancelLabel = 'Cancel',
   busyLabel,
   busy,
   error,
@@ -51,7 +53,7 @@ export function ConfirmDialog({
     if (e.key !== 'Tab') return
 
     const focusable = Array.from(
-      dialogRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [],
+      dialogRef.current?.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)') ?? [],
     )
     if (focusable.length === 0) {
       e.preventDefault()
@@ -107,7 +109,7 @@ export function ConfirmDialog({
             onClick={onCancel}
             disabled={busy}
           >
-            Cancel
+            {cancelLabel}
           </button>
           <button type="button" className="btn-danger" onClick={onConfirm} disabled={busy}>
             {busy ? busyLabel : confirmLabel}

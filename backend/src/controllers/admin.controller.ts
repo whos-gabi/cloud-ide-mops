@@ -47,6 +47,12 @@ export async function deleteEnvironment(req: Request, res: Response): Promise<vo
   res.status(204).end()
 }
 
+// DELETE /api/admin/users/:userId/workspaces/:projectId/share. The link stops working, the project stays.
+export async function revokeShareLink(req: Request, res: Response): Promise<void> {
+  await adminService.revokeShareLink(userId(req), projectId(req))
+  res.status(204).end()
+}
+
 // DELETE /api/admin/users/:userId/workspaces/:projectId. The project, its files and its environment.
 export async function deleteProject(req: Request, res: Response): Promise<void> {
   await adminService.deleteProject(userId(req), projectId(req))

@@ -36,6 +36,8 @@ export interface AdminWorkspace {
   createdAt: string
   updatedAt: string
   status: EnvironmentStatus | null
+  /** The active share link's token (US19), null when the project isn't shared. */
+  shareToken: string | null
 }
 
 /** What the user page gives its Sessions and Workspaces tabs. */

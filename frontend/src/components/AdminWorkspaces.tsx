@@ -6,12 +6,13 @@ import { useAdminWorkspaces } from '../hooks/useAdmin'
 import type { AdminUserOutletContext, AdminWorkspace } from '../types/admin'
 import { findLanguage, PROJECT_NAME_MAX_LENGTH } from '../types/project'
 import { formatDateTime } from '../utils/format'
+import { buildShareUrl } from '../utils/share'
 import { ConfirmDialog } from './ConfirmDialog'
 import { EnvironmentBadge } from './EnvironmentBadge'
 import { SearchInput } from './SearchInput'
 
-// "environment": US16, the files stay. "project": US06, everything goes.
-type PendingAction = { workspace: AdminWorkspace; action: 'environment' | 'project' }
+// "environment": US16, the files stay. "project": US06, everything goes. "share": US20, only the link goes.
+type PendingAction = { workspace: AdminWorkspace; action: 'environment' | 'project' | 'share' }
 
 /** /admin/users/:userId/workspaces: the user's projects and their environments. */
 export function AdminWorkspaces() {
@@ -48,6 +49,9 @@ export function AdminWorkspaces() {
       if (action === 'project') {
         await adminApi.deleteProject(user.id, workspace.id)
         removeFromList(workspace.id)
+      } else if (action === 'share') {
+        await adminApi.revokeShareLink(user.id, workspace.id)
+        setData((list) => list?.map((w) => (w.id === workspace.id ? { ...w, shareToken: null } : w)) ?? list)
       } else {
         await adminApi.deleteEnvironment(user.id, workspace.id)
         setData((list) => list?.map((w) => (w.id === workspace.id ? { ...w, status: 'deleted' as const } : w)) ?? list)
@@ -128,7 +132,17 @@ export function AdminWorkspaces() {
                   </span>
                 </span>
               </div>
+              {/* The same three buttons on every row, so all rows have the same height. */}
               <div className="admin-actions">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={!workspace.shareToken}
+                  title={workspace.shareToken ? 'See or revoke the share link' : 'The project has no share link.'}
+                  onClick={() => setPending({ workspace, action: 'share' })}
+                >
+                  {workspace.shareToken ? 'Share link' : 'Not shared'}
+                </button>
                 <button
                   type="button"
                   className="btn-secondary"
@@ -162,6 +176,36 @@ export function AdminWorkspaces() {
           }
           confirmLabel="Delete environment"
           busyLabel="Deleting…"
+          busy={working}
+          error={actionError}
+          onConfirm={confirm}
+          onCancel={closeDialog}
+        />
+      )}
+
+      {pending?.action === 'share' && pending.workspace.shareToken && (
+        <ConfirmDialog
+          title={`Share link of “${pending.workspace.name}”`}
+          message={
+            <>
+              <p>Anyone with this link can see the project:</p>
+              <a
+                className="share-dialog-link"
+                href={buildShareUrl(pending.workspace.shareToken)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {buildShareUrl(pending.workspace.shareToken)}
+              </a>
+              <p>
+                Revoking it cuts them off. The project and its files stay, and {user.email} can share
+                it again with a new link.
+              </p>
+            </>
+          }
+          cancelLabel="Close"
+          confirmLabel="Revoke link"
+          busyLabel="Revoking…"
           busy={working}
           error={actionError}
           onConfirm={confirm}

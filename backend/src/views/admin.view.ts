@@ -3,7 +3,8 @@ import type { Role, User } from '../models/user.model.js'
 import { describeUserAgent } from '../utils/user-agent.js'
 
 // What the admin API returns for users and sessions; workspaces use
-// toProjectListItemView. Never a password hash, a token hash or file contents.
+// toProjectListItemView, whose share token lets an admin open the shared page.
+// Never a password hash, a session token hash or file contents.
 
 export interface AdminUserView {
   id: string

@@ -1,6 +1,6 @@
 # Panoul de admin
 
-Adminii văd toți utilizatorii, sesiunile fiecăruia, pe dispozitive, și workspace-urile lor. Pot deconecta un dispozitiv și pot șterge mediul unui proiect sau tot proiectul.
+Adminii văd toți utilizatorii, sesiunile fiecăruia, pe dispozitive, și workspace-urile lor. Pot deconecta un dispozitiv, pot șterge mediul unui proiect sau tot proiectul și pot revoca linkul de partajare al unui proiect.
 
 ## Cum faci un admin
 
@@ -39,12 +39,13 @@ Rolul nou se aplică de la următorul request, fără o nouă autentificare.
 | `DELETE /api/admin/users/:userId/sessions/:sessionId` | Deconectează acel dispozitiv | `204` · `404 SESSION_NOT_FOUND` |
 | `GET /api/admin/users/:userId/workspaces?search=` | Proiectele, cu starea mediului; `search` caută în nume | `200 { workspaces }` |
 | `DELETE /api/admin/users/:userId/workspaces/:projectId/environment` | Șterge mediul; proiectul și fișierele rămân | `204` · `404 PROJECT_NOT_FOUND` · `503` |
+| `DELETE /api/admin/users/:userId/workspaces/:projectId/share` | Revocă linkul de partajare; proiectul rămâne | `204` · `404 PROJECT_NOT_FOUND` |
 | `DELETE /api/admin/users/:userId/workspaces/:projectId` | Șterge proiectul, cu fișiere și mediu | `204` · `404 PROJECT_NOT_FOUND` · `503` (proiectul rămâne) |
 
 - Un utilizator are `id`, `email`, `role`, `createdAt`, `activeSessions`, `projects`.
 - O sesiune are `id`, `device`, `createdAt`, `lastSeenAt`, `expiresAt`, `current`.
-- Un workspace are `id`, `name`, `language`, `createdAt`, `updatedAt`, `status`.
-- Hash-ul parolei, hash-ul tokenului și conținutul fișierelor nu apar niciodată.
+- Un workspace are `id`, `name`, `language`, `createdAt`, `updatedAt`, `status` și `shareToken` (tokenul linkului de partajare activ sau `null`).
+- Hash-ul parolei, hash-ul tokenului de sesiune și conținutul fișierelor nu apar niciodată.
 - Căutarea nu ține cont de literele mari și găsește textul oriunde (`ILIKE`, din `src/database/like.ts`). `%` și `_` sunt căutate ca atare.
 - Un ID care nu e UUID, un utilizator care nu există sau o resursă a altui utilizator primesc `404`.
 
@@ -61,6 +62,7 @@ Rolul nou se aplică de la următorul request, fără o nouă autentificare.
 - Starea mediului (`starting`, `running`, `stopped`, `deleted`) vine de la workspace-manager. Dacă nu se poate citi, `status` e `null`, iar restul listei se încarcă normal.
 - **Delete environment** șterge podul și eliberează resursele, dar fișierele rămân. Utilizatorul poate porni din nou mediul din pagina proiectului.
 - **Delete project** șterge proiectul, fișierele și mediul, și nu se poate anula.
+- **Revoke link** face aceeași revocare ca proprietarul (US20): linkul vechi întoarce `404`, iar proiectul și data ultimei modificări nu se schimbă. Proprietarul poate genera apoi un link nou, diferit. Cu `shareToken` din listă, adminul poate deschide pagina partajată înainte să decidă.
 
 ## Interfața
 

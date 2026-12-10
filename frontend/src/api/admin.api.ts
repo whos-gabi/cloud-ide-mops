@@ -22,6 +22,12 @@ export const adminApi = {
   deleteProject: (userId: string, projectId: string) =>
     apiRequest<void>(`${userPath(userId)}/workspaces/${encodeURIComponent(projectId)}`, { method: 'DELETE' }),
 
+  // US20's revoke: the share link stops working, the project stays.
+  revokeShareLink: (userId: string, projectId: string) =>
+    apiRequest<void>(`${userPath(userId)}/workspaces/${encodeURIComponent(projectId)}/share`, {
+      method: 'DELETE',
+    }),
+
   // US16's delete: the environment goes, the project and its files stay.
   deleteEnvironment: (userId: string, projectId: string) =>
     apiRequest<void>(`${userPath(userId)}/workspaces/${encodeURIComponent(projectId)}/environment`, {
