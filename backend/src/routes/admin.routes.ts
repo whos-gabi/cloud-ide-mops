@@ -7,6 +7,7 @@ import {
   listUsers,
   listWorkspaces,
   revokeSession,
+  revokeShareLink,
 } from '../controllers/admin.controller.js'
 import { requireAdmin } from '../middleware/require-admin.js'
 import { requireAuth } from '../middleware/require-auth.js'
@@ -21,3 +22,4 @@ adminRouter.delete('/users/:userId/sessions/:sessionId', revokeSession)
 adminRouter.get('/users/:userId/workspaces', listWorkspaces)
 adminRouter.delete('/users/:userId/workspaces/:projectId', deleteProject)
 adminRouter.delete('/users/:userId/workspaces/:projectId/environment', deleteEnvironment)
+adminRouter.delete('/users/:userId/workspaces/:projectId/share', revokeShareLink)

@@ -75,6 +75,12 @@ export class AdminService {
     await projectService.delete(user.id, projectId)
   }
 
+  // US20's revoke on one of the user's projects: the link stops working, the project stays.
+  async revokeShareLink(userId: string, projectId: string): Promise<void> {
+    const user = await this.findUser(userId)
+    await projectService.revokeShareLink(user.id, projectId)
+  }
+
   // For the admin:grant and admin:revoke scripts. False if there's no such account.
   async setRole(email: string, role: Role): Promise<boolean> {
     return userRepository.setRoleByEmail(email.trim().toLowerCase(), role)

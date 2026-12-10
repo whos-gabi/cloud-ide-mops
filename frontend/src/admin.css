@@ -40,6 +40,11 @@
   gap: 0.6rem;
 }
 
+/* Workspaces: the project card stretches to the height of the buttons next to it. */
+.admin-item:has(> .admin-actions) {
+  align-items: stretch;
+}
+
 .admin-actions {
   display: flex;
   flex-direction: column;
@@ -51,6 +56,28 @@
   padding: 0.45rem 0.85rem;
   font-size: 0.8rem;
   white-space: nowrap;
+}
+
+/* The share link of a project, in the dialog its "Share link" button opens (US19, US20). */
+.share-dialog-link:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.45);
+}
+
+.share-dialog-link {
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-input);
+  color: #93c5fd;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.share-dialog-link:hover {
+  text-decoration: underline;
 }
 
 .role-badge {

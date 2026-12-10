@@ -4,6 +4,7 @@ import { ApiError } from '../api/client'
 import { projectsApi } from '../api/projects.api'
 import type { ProjectsStatus } from '../hooks/useProjects'
 import { PROJECT_NAME_MAX_LENGTH, findLanguage, type Project } from '../types/project'
+import { buildShareUrl } from '../utils/share'
 import { ConfirmDialog } from './ConfirmDialog'
 import { EnvironmentBadge } from './EnvironmentBadge'
 import { LinkIcon, PencilIcon, TrashIcon } from './icons'
@@ -33,10 +34,6 @@ function formatDateTime(iso: string) {
 
 const errorMessage = (err: unknown) =>
   err instanceof ApiError ? err.message : 'Could not reach the server.'
-
-function buildShareUrl(shareToken: string): string {
-  return `${window.location.origin}/share/${encodeURIComponent(shareToken)}`
-}
 
 async function copyToClipboard(text: string): Promise<void> {
   if (navigator.clipboard?.writeText) {

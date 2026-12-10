@@ -123,6 +123,7 @@ describe('who can use /api/admin', () => {
       ['GET', `${base}/workspaces`],
       ['DELETE', `${base}/workspaces/${randomUUID()}`],
       ['DELETE', `${base}/workspaces/${randomUUID()}/environment`],
+      ['DELETE', `${base}/workspaces/${randomUUID()}/share`],
     ]
     for (const [method, path] of routes) {
       const res = await call(user, method, path)
@@ -410,6 +411,58 @@ describe('DELETE /api/admin/users/:userId/workspaces/:projectId/environment', ()
     assert.equal(res.status, 404)
     assert.equal((await res.json()).code, 'PROJECT_NOT_FOUND')
     assert.equal(project.workspace.environment, 'running')
+  })
+})
+
+describe('DELETE /api/admin/users/:userId/workspaces/:projectId/share', () => {
+  async function shared(owner: TestUser, name: string) {
+    const project = await newProject(owner, name)
+    const res = await call(owner, 'POST', `/api/projects/${project.id}/share`)
+    const { shareToken, updatedAt } = (await res.json()).project
+    return { ...project, shareToken: shareToken as string, updatedAt: updatedAt as string }
+  }
+
+  it('shows the admin the active link, then turns it off and keeps the project', async () => {
+    const admin = await newUser({ admin: true })
+    const user = await newUser()
+    const project = await shared(user, 'Alpha site')
+    const listed = (await getJson(admin, `/api/admin/users/${user.id}/workspaces`)).body.workspaces[0]
+    assert.equal(listed.shareToken, project.shareToken)
+
+    const res = await call(admin, 'DELETE', `/api/admin/users/${user.id}/workspaces/${project.id}/share`)
+
+    assert.equal(res.status, 204)
+    assert.equal((await call(null, 'GET', `/api/shared/${project.shareToken}`)).status, 404)
+    const row = await dataSource.getRepository(Project).findOneByOrFail({ id: project.id })
+    assert.equal(row.shareToken, null)
+    assert.equal(row.updatedAt.toISOString(), project.updatedAt)
+    assert.ok(project.workspace.files.has('main.py'))
+  })
+
+  it('lets the owner share again, with a new link', async () => {
+    const admin = await newUser({ admin: true })
+    const user = await newUser()
+    const project = await shared(user, 'Alpha site')
+    await call(admin, 'DELETE', `/api/admin/users/${user.id}/workspaces/${project.id}/share`)
+
+    const res = await call(user, 'POST', `/api/projects/${project.id}/share`)
+
+    const { shareToken } = (await res.json()).project
+    assert.notEqual(shareToken, project.shareToken)
+    assert.equal((await call(null, 'GET', `/api/shared/${shareToken}`)).status, 200)
+  })
+
+  it('answers 404 for a project of another user and leaves its link alone', async () => {
+    const admin = await newUser({ admin: true })
+    const user = await newUser()
+    const other = await newUser()
+    const project = await shared(other, 'Alpha site')
+
+    const res = await call(admin, 'DELETE', `/api/admin/users/${user.id}/workspaces/${project.id}/share`)
+
+    assert.equal(res.status, 404)
+    assert.equal((await res.json()).code, 'PROJECT_NOT_FOUND')
+    assert.equal((await call(null, 'GET', `/api/shared/${project.shareToken}`)).status, 200)
   })
 })
 
