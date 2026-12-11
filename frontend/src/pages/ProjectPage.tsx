@@ -452,7 +452,7 @@ function EmptyEditor() {
         <dd>
           <kbd>F1</kbd>
         </dd>
-        <dt>Generate code completion</dt>
+        <dt>Suggest code with AI</dt>
         <dd>
           <kbd>{mod}I</kbd>
         </dd>
