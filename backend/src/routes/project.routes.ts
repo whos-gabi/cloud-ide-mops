@@ -17,6 +17,8 @@ import {
   revokeShareProject,
   shareProject,
 } from '../controllers/project.controller.js'
+import { completeCode } from '../controllers/ai.controller.js'
+import { codeCompletionRateLimit } from '../middleware/code-completion-rate-limit.js'
 import { requireAuth } from '../middleware/require-auth.js'
 import { MAX_EDITOR_FILE_BYTES } from '../services/file.service.js'
 
@@ -25,6 +27,7 @@ export const projectRouter = Router()
 projectRouter.use(requireAuth)
 projectRouter.get('/', listProjects)
 projectRouter.post('/', createProject)
+projectRouter.post('/:projectId/ai/completion', codeCompletionRateLimit, completeCode)
 projectRouter.get('/:projectId', getProject)
 projectRouter.patch('/:projectId', renameProject)
 projectRouter.delete('/:projectId', deleteProject)

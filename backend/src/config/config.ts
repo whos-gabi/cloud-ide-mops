@@ -49,4 +49,8 @@ export const config = {
     readyTimeoutMs: 60_000,
     retryIntervalMs: 500,
   },
+  groq: {
+    apiKey: process.env.GROQ_API_KEY ?? '',
+    model: process.env.GROQ_MODEL ?? 'openai/gpt-oss-20b',
+  },
 }

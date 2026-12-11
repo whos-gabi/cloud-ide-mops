@@ -1,7 +1,9 @@
 import * as monaco from 'monaco-editor'
 import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker'
 import TsWorker from 'monaco-editor/esm/vs/language/typescript/ts.worker?worker'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { ApiError } from '../api/client'
+import { aiApi } from '../api/ai.api'
 
 // Monaco runs its language services in web workers, bundled by Vite (no CDN).
 self.MonacoEnvironment = {
@@ -65,6 +67,7 @@ export interface CursorPosition {
 }
 
 interface CodeEditorProps {
+  projectId: string
   // The open file (its tab id); each one keeps its own text, cursor, scroll
   // and undo history. A tab closed and opened again starts fresh.
   docId: string
@@ -91,6 +94,7 @@ interface Doc {
  * F1 command palette, find/replace, IntelliSense for JS/TS).
  */
 export function CodeEditor({
+  projectId,
   docId,
   path,
   initialContent,
@@ -105,6 +109,8 @@ export function CodeEditor({
   const docsRef = useRef(new Map<string, Doc>())
   const docIdRef = useRef(docId)
   const pathRef = useRef(path)
+  const completionBusyRef = useRef(false)
+  const [completionStatus, setCompletionStatus] = useState<{ text: string; error: boolean } | null>(null)
   // The latest callbacks, without rebuilding the editor on every render.
   const callbacks = useRef({ onChange, onSave, onCursorChange })
   callbacks.current = { onChange, onSave, onCursorChange }
@@ -145,6 +151,47 @@ export function CodeEditor({
 
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
       callbacks.current.onSave(pathRef.current)
+    })
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyI, () => {
+      const model = editor.getModel()
+      const selection = editor.getSelection()
+      if (!model || !selection || editor.getOption(monaco.editor.EditorOption.readOnly) || completionBusyRef.current) {
+        return
+      }
+
+      const startOffset = model.getOffsetAt(selection.getStartPosition())
+      const endOffset = model.getOffsetAt(selection.getEndPosition())
+      const version = model.getVersionId()
+      const prefix = model.getValue().slice(Math.max(0, startOffset - 12_000), startOffset)
+      const suffix = model.getValue().slice(endOffset, endOffset + 3_000)
+      completionBusyRef.current = true
+      setCompletionStatus({ text: 'Generating completion…', error: false })
+
+      void aiApi
+        .complete(projectId, { language: model.getLanguageId(), prefix, suffix })
+        .then(({ completion }) => {
+          if (editor.getModel() !== model || model.getVersionId() !== version) {
+            setCompletionStatus({ text: 'The file changed; completion was discarded.', error: true })
+            return
+          }
+          const range = new monaco.Range(
+            model.getPositionAt(startOffset).lineNumber,
+            model.getPositionAt(startOffset).column,
+            model.getPositionAt(endOffset).lineNumber,
+            model.getPositionAt(endOffset).column,
+          )
+          editor.executeEdits('openrouter-completion', [{ range, text: completion, forceMoveMarkers: true }])
+          setCompletionStatus(null)
+        })
+        .catch((error: unknown) => {
+          setCompletionStatus({
+            text: error instanceof ApiError ? error.message : 'Could not generate a completion.',
+            error: true,
+          })
+        })
+        .finally(() => {
+          completionBusyRef.current = false
+        })
     })
     editor.onDidChangeModelContent(() => {
       callbacks.current.onChange(pathRef.current, editor.getValue())
@@ -199,5 +246,17 @@ export function CodeEditor({
     }
   }, [openDocIds])
 
-  return <div ref={hostRef} className="code-editor" />
+  return (
+    <div className="code-editor-container">
+      <div ref={hostRef} className="code-editor" />
+      {completionStatus && (
+        <div
+          className={`code-completion-status${completionStatus.error ? ' is-error' : ''}`}
+          role={completionStatus.error ? 'alert' : 'status'}
+        >
+          {completionStatus.text}
+        </div>
+      )}
+    </div>
+  )
 }

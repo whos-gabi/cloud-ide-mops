@@ -30,6 +30,15 @@ docker compose up -d db                      # PostgreSQL pe localhost:5432
 cd backend && npm install && npm run dev     # http://localhost:3000
 ```
 
+Pentru completarea AI, setează cheia în PowerShell, din terminalul `backend`, înainte să pornești backend-ul:
+
+```powershell
+$env:GROQ_API_KEY = Read-Host "Groq API key"
+npm run dev
+```
+
+Fără cheie, editorul va indica faptul că serviciul nu este configurat.
+
 ```bash
 cd frontend && npm install && npm run dev    # http://localhost:5173
 ```
@@ -95,6 +104,7 @@ Erorile au forma `{ error, code, fields? }`: `error` e mesajul pentru utilizator
 | `DELETE /api/projects/:projectId/files?path=&type=` | US08 | – | `204`; un director se șterge cu tot conținutul · `400 VALIDATION_ERROR` · `400 INVALID_PATH` · `404 PATH_NOT_FOUND` · `503` |
 | `GET /api/projects/:projectId/files/content?path=` | US07 | – | `200 { path, content }`, doar fișiere text de cel mult 2 MB · `400 VALIDATION_ERROR` · `400 INVALID_PATH` · `404 PATH_NOT_FOUND` · `413 FILE_TOO_LARGE` · `415 NOT_A_TEXT_FILE` · `503` |
 | `PUT /api/projects/:projectId/files/content?path=` | US07 | conținutul, ca `text/plain` | `204` · `400 VALIDATION_ERROR` · `404 PATH_NOT_FOUND` (directorul nu mai există) · `413 FILE_TOO_LARGE` (peste 2 MB) · `415 TEXT_BODY_REQUIRED` · `503` |
+| `POST /api/projects/:projectId/ai/completion` | – | `{ language, prefix, suffix }` | `200 { completion }` · `401 UNAUTHENTICATED` · `404 PROJECT_NOT_FOUND` · `400 VALIDATION_ERROR` · `429 AI_RATE_LIMITED` / `AI_PROVIDER_RATE_LIMITED` · `503 AI_NOT_CONFIGURED` / `AI_PROVIDER_UNAVAILABLE` · `504 AI_PROVIDER_TIMEOUT` · `502 AI_PROVIDER_ERROR` |
 | `GET /api/projects/:projectId/environment` | US16 | – | `200 { status }`: `starting`, `running`, `stopped` sau `deleted` · `404 PROJECT_NOT_FOUND` · `503` |
 | `POST /api/projects/:projectId/environment/start` | US16 | – | `200 { status }`; un mediu șters se creează din nou, cu aceleași fișiere · `404` · `503` |
 | `DELETE /api/projects/:projectId/environment` | US16 | – | `204`; se șterge mediul (podul), fișierele rămân · `404` · `503` |
@@ -106,6 +116,14 @@ Fișierele unui proiect (US08) sunt în workspace-ul lui. Căile sunt relative l
 Mediul de lucru (US16) e podul în care rulează codul proiectului; fișierele sunt pe un volum separat. `DELETE .../environment` eliberează resursele mediului, dar păstrează volumul: până la următoarea pornire statusul e `deleted` și operațiile pe fișiere primesc `503`, iar `POST .../environment/start` creează un mediu nou pe același volum.
 
 Rutele protejate folosesc middleware-ul `requireAuth` (`401 UNAUTHENTICATED` fără sesiune validă). Cum funcționează sesiunea: [US02](backend/docs/us02-autentificare.md#sesiunea).
+
+Completarea de cod se declanșează cu `Ctrl+I` (sau `⌘+I` pe macOS). Backend-ul verifică proprietatea proiectului, dar trimite către Groq doar prefixul și sufixul limitat din fișierul curent primit de la editor; nu citește fișiere sau volume din workspace. Configurează `GROQ_API_KEY` în mediul backend-ului, iar opțional `GROQ_MODEL` (implicit `openai/gpt-oss-20b`). În Minikube, creează secretul pentru deployment cu cheia introdusă în terminal:
+
+```powershell
+kubectl -n cloud-ide create secret generic groq-api-key --from-literal="api-key=$env:GROQ_API_KEY" --dry-run=client -o yaml | kubectl apply -f -
+```
+
+Codul din contextul trimis ajunge la Groq.
 
 ## Cum ajunge codul live
 
