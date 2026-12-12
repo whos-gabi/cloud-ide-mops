@@ -52,6 +52,9 @@ interface FileTreeProps {
   modifiedPaths?: ReadonlySet<string>
   // După ștergere, ca editorul să închidă fișierele care nu mai există.
   onDeleted?: (entry: FileEntry) => void
+  // Bumped when files may have changed outside the explorer (e.g. a command in
+  // the terminal, issue #32): every shown folder is loaded again.
+  refreshSignal?: number
 }
 
 const NETWORK_ERROR = 'Could not reach the server.'
@@ -75,7 +78,15 @@ function indent(depth: number, extra = 0) {
   return `${0.5 + depth * 0.9 + extra}rem`
 }
 
-export function FileTree({ projectId, projectName, selected, onSelect, modifiedPaths, onDeleted }: FileTreeProps) {
+export function FileTree({
+  projectId,
+  projectName,
+  selected,
+  onSelect,
+  modifiedPaths,
+  onDeleted,
+  refreshSignal = 0,
+}: FileTreeProps) {
   const [dirs, setDirs] = useState<Record<string, DirectoryState>>({
     [ROOT_PATH]: { status: 'loading', entries: [] },
   })
@@ -358,6 +369,14 @@ export function FileTree({ projectId, projectName, selected, onSelect, modifiedP
   const refresh = () => {
     for (const path of [ROOT_PATH, ...expanded]) fetchDirectory(path)
   }
+
+  const refreshRef = useRef(refresh)
+  useEffect(() => {
+    refreshRef.current = refresh
+  })
+  useEffect(() => {
+    if (refreshSignal > 0) refreshRef.current()
+  }, [refreshSignal])
 
   const collapseAll = () => {
     if (!creating) setDraft(null)
