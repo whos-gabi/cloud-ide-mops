@@ -1050,3 +1050,16 @@ button.statusbar-item:hover {
   padding: 4px 12px;
   font-size: 13px;
 }
+
+/* ----- US09: drag and drop in the explorer ----- */
+
+.tree-row.is-drop-target .tree-label,
+.explorer-body.is-drop-target {
+  background: var(--ide-focus-bg);
+  outline: 1px dashed var(--ide-focus);
+  outline-offset: -1px;
+}
+
+.tree-move-error {
+  margin: 0 0.5rem 0.25rem;
+}

@@ -304,6 +304,7 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
             onSelect={select}
             modifiedPaths={editor.dirtyPaths}
             onDeleted={(entry) => editor.closeDeleted(entry.path)}
+            onMoved={(from, to) => editor.relocate(from, to)}
           />
         </aside>
 

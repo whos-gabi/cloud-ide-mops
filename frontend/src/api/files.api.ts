@@ -1,5 +1,5 @@
 import { apiRequest } from './client'
-import type { CreateFileEntryInput, FileEntry, FileEntryType } from '../types/file'
+import type { CreateFileEntryInput, FileEntry, FileEntryType, MoveFileEntryInput } from '../types/file'
 
 function filesEndpoint(projectId: string, query?: Record<string, string>) {
   const endpoint = `/projects/${encodeURIComponent(projectId)}/files`
@@ -30,6 +30,14 @@ export const filesApi = {
       method: 'PUT',
       headers: { 'Content-Type': 'text/plain; charset=utf-8' },
       body: content,
+    }),
+
+  // US09: rename (same parent) or move (another parent); a folder moves with
+  // everything in it.
+  move: (projectId: string, input: MoveFileEntryInput) =>
+    apiRequest<{ entry: { name: string; path: string } }>(`${filesEndpoint(projectId)}/move`, {
+      method: 'POST',
+      body: JSON.stringify(input),
     }),
 
   // Un director se șterge împreună cu tot ce conține.

@@ -17,6 +17,13 @@ export interface CreateFileEntryInput {
   type: FileEntryType
 }
 
+/** US09: `path` goes to `parent`/`name`. */
+export interface MoveFileEntryInput {
+  path: string
+  parent: string
+  name: string
+}
+
 /** Calea rădăcinii proiectului. */
 export const ROOT_PATH = ''
 

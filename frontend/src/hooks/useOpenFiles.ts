@@ -274,6 +274,33 @@ export function useOpenFiles(projectId: string) {
     [close],
   )
 
+  // US09: a file or folder was renamed or moved. Its open tabs stay open
+  // under the new path, with their unsaved changes and drafts.
+  const relocate = useCallback(
+    (oldPath: string, newPath: string) => {
+      const moved = (p: string) => isSameOrInside(p, oldPath)
+      const to = (p: string) => newPath + p.slice(oldPath.length)
+      flushDrafts()
+      for (const file of filesRef.current) {
+        if (!moved(file.path)) continue
+        const draft = readDraft(projectId, file.path)
+        if (draft) {
+          removeDrafts(projectId, (p) => p === file.path)
+          writeDraft(projectId, to(file.path), draft)
+        }
+      }
+      setFiles((prev) =>
+        prev.map((file) => {
+          if (!moved(file.path)) return file
+          const path = to(file.path)
+          return { ...file, path, name: path.slice(path.lastIndexOf('/') + 1) }
+        }),
+      )
+      setActivePath((active) => (active !== null && moved(active) ? to(active) : active))
+    },
+    [projectId, flushDrafts],
+  )
+
   // Utilizatorul a ales să plece fără să salveze: renunță la fișierele deschise
   // cu modificări nesalvate (cele numărate în fereastra de confirmare).
   const discardDirty = useCallback(() => {
@@ -348,6 +375,7 @@ export function useOpenFiles(projectId: string) {
     open,
     closeFile,
     closeDeleted,
+    relocate,
     discardDirty,
     resolveConflict,
     edit,
