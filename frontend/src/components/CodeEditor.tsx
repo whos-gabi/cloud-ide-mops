@@ -260,6 +260,10 @@ export function CodeEditor({
 
   useEffect(() => {
     editorRef.current?.updateOptions({ readOnly })
+    if (readOnly) {
+      suggestionRef.current = null
+      setCompletionStatus(null)
+    }
   }, [readOnly])
 
   useEffect(() => {

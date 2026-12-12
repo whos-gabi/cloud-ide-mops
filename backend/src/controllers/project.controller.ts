@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express'
+import { environmentService } from '../services/environment.service.js'
 import { projectService } from '../services/project.service.js'
 import { createProjectSchema, renameProjectSchema } from '../validators/project.validator.js'
 import { validate } from '../validators/validate.js'
@@ -51,6 +52,7 @@ export async function revokeShareProject(req: Request, res: Response): Promise<v
 // GET /api/shared/:token
 export async function getSharedProject(req: Request, res: Response): Promise<void> {
   const project = await projectService.getByShareToken(String(req.params.token))
+  await environmentService.ensureRunning(project)
   res.json({
     project: {
       id: project.id,

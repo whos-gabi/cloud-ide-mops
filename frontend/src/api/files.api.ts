@@ -7,11 +7,23 @@ function filesEndpoint(projectId: string, query?: Record<string, string>) {
   return search ? `${endpoint}?${search}` : endpoint
 }
 
+function sharedFilesEndpoint(token: string, suffix = '', query?: Record<string, string>) {
+  const endpoint = `/shared/${encodeURIComponent(token)}/files${suffix}`
+  const search = query ? new URLSearchParams(query).toString() : ''
+  return search ? `${endpoint}?${search}` : endpoint
+}
+
 export const filesApi = {
   // Un singur nivel: conținutul directorului `path` ('' = rădăcina proiectului).
   list: (projectId: string, path = '') =>
     apiRequest<{ path: string; entries: FileEntry[] }>(
       filesEndpoint(projectId, path ? { path } : undefined),
+    ),
+
+  // US21 (RF11): listare read-only pentru vizitatori prin share token.
+  sharedList: (token: string, path = '') =>
+    apiRequest<{ path: string; entries: FileEntry[] }>(
+      sharedFilesEndpoint(token, '', path ? { path } : undefined),
     ),
 
   create: (projectId: string, input: CreateFileEntryInput) =>
@@ -23,6 +35,12 @@ export const filesApi = {
   // US07: conținutul unui fișier text, pentru editor.
   read: (projectId: string, path: string) =>
     apiRequest<{ path: string; content: string }>(`${filesEndpoint(projectId)}/content?${new URLSearchParams({ path })}`),
+
+  // US21 (RF11): citire read-only a unui fișier text prin share token.
+  sharedRead: (token: string, path: string) =>
+    apiRequest<{ path: string; content: string }>(
+      sharedFilesEndpoint(token, '/content', { path }),
+    ),
 
   // Înlocuiește tot conținutul fișierului. Trimis ca text, nu ca JSON.
   save: (projectId: string, path: string, content: string) =>
