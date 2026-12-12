@@ -7,3 +7,6 @@ export interface FileEntryView {
   // Bytes; files only.
   size?: number
 }
+
+// US09: where a renamed or moved item is now.
+export type MovedEntryView = Pick<FileEntryView, 'name' | 'path'>

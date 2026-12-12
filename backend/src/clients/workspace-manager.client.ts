@@ -124,6 +124,13 @@ export const workspaceManager = {
     return JSON.parse(text) as WorkspaceDirectory
   },
 
+  // US09. A file or a directory with everything in it. 409 if `destination`
+  // exists, 404 if `path` or the destination's directory is missing, 400 for
+  // a directory into itself.
+  async moveEntry(workspaceId: string, path: string, destination: string): Promise<void> {
+    await request('POST', `${workspacePath(workspaceId)}/files/move`, { query: { path, destination } })
+  },
+
   // Regular files only.
   async deleteFile(workspaceId: string, path: string): Promise<void> {
     await request('DELETE', `${workspacePath(workspaceId)}/files`, { query: { path } })

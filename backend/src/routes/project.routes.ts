@@ -5,6 +5,7 @@ import {
   deleteEntry,
   fileTooLarge,
   listFiles,
+  moveEntry,
   readFileContent,
   saveFileContent,
 } from '../controllers/file.controller.js'
@@ -34,6 +35,7 @@ projectRouter.delete('/:projectId', deleteProject)
 projectRouter.get('/:projectId/files', listFiles)
 projectRouter.post('/:projectId/files', createEntry)
 projectRouter.delete('/:projectId/files', deleteEntry)
+projectRouter.post('/:projectId/files/move', moveEntry)
 projectRouter.get('/:projectId/files/content', readFileContent)
 // Only text/plain bodies: anything else leaves req.body unset and gets a 415.
 projectRouter.put(

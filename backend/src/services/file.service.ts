@@ -2,8 +2,13 @@ import { WorkspaceManagerError, workspaceManager } from '../clients/workspace-ma
 import { HttpError } from '../errors/http-error.js'
 import type { Project } from '../models/project.model.js'
 import { projectRepository } from '../repositories/project.repository.js'
-import { isValidPath, type CreateEntryInput, type DeleteEntryInput } from '../validators/file.validator.js'
-import type { FileEntryView } from '../views/file.view.js'
+import {
+  isValidPath,
+  type CreateEntryInput,
+  type DeleteEntryInput,
+  type MoveEntryInput,
+} from '../validators/file.validator.js'
+import type { FileEntryView, MovedEntryView } from '../views/file.view.js'
 
 const NAME_TAKEN = 'An item with this name already exists.'
 // US07: the editor opens and saves files up to this size (the body limit of
@@ -116,6 +121,29 @@ export class FileService {
       throw toHttpError(err, 'The file’s folder no longer exists.')
     }
     await projectRepository.touch(project.id)
+  }
+
+  // US09. Rename and move: a directory goes with everything in it. Moving
+  // onto itself changes nothing and succeeds.
+  async move(project: Project, { path, parent, name }: MoveEntryInput): Promise<MovedEntryView> {
+    const destination = joinPath(parent, name)
+    if (!isValidPath(destination)) {
+      throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid data.', { name: 'The path is too long.' })
+    }
+    if (destination === path) return { name, path }
+    if (destination.startsWith(`${path}/`)) {
+      throw new HttpError(400, 'INVALID_MOVE', 'A folder cannot be moved into itself.')
+    }
+    try {
+      await workspaceManager.moveEntry(project.workspaceId, path, destination)
+    } catch (err) {
+      if (err instanceof WorkspaceManagerError && err.status === 400) {
+        throw new HttpError(400, 'INVALID_MOVE', 'This item cannot be moved there.')
+      }
+      throw toHttpError(err, 'The item or the target folder no longer exists.')
+    }
+    await projectRepository.touch(project.id)
+    return { name, path: destination }
   }
 
   // A directory goes with everything in it.
