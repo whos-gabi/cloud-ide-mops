@@ -312,26 +312,28 @@ DELETE /workspaces/{workspaceID}/files?path=src/main.py
 204 No Content
 ```
 
-### Redenumire fișier
+### Redenumire fișier sau director
 
 ```http
 POST /workspaces/{workspaceID}/files/rename?path=src/main.py&destination=src/app.py
 ```
 
-Redenumește un fișier în același workspace. Căile sunt relative la `/workspace`.
+Redenumește un fișier sau un director în același workspace. Căile sunt relative la `/workspace`.
+Dacă `destination` există deja, răspunsul e `409 Conflict` și nu se suprascrie nimic.
 
 ```text
 204 No Content
 ```
 
-### Mutare fișier
+### Mutare fișier sau director
 
 ```http
 POST /workspaces/{workspaceID}/files/move?path=src/app.py&destination=archive/app.py
 ```
 
-Mută un fișier în alt director din același workspace. Directorul destinație
-trebuie să existe deja.
+Mută un fișier sau un director (cu tot conținutul) în alt director din același
+workspace. Directorul destinație trebuie să existe deja (altfel `404`). Un nume
+deja folosit dă `409`, iar mutarea unui director în el însuși dă `400`.
 
 ```text
 204 No Content
