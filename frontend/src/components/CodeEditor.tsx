@@ -1,7 +1,9 @@
 import * as monaco from 'monaco-editor'
 import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker'
 import TsWorker from 'monaco-editor/esm/vs/language/typescript/ts.worker?worker'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { ApiError } from '../api/client'
+import { aiApi } from '../api/ai.api'
 
 // Monaco runs its language services in web workers, bundled by Vite (no CDN).
 self.MonacoEnvironment = {
@@ -65,6 +67,7 @@ export interface CursorPosition {
 }
 
 interface CodeEditorProps {
+  projectId: string
   // The open file (its tab id); each one keeps its own text, cursor, scroll
   // and undo history. A tab closed and opened again starts fresh.
   docId: string
@@ -86,11 +89,23 @@ interface Doc {
   viewState: monaco.editor.ICodeEditorViewState | null
 }
 
+// An AI answer for one cursor position in one version of a file, shown as ghost text.
+interface Suggestion {
+  model: monaco.editor.ITextModel
+  version: number
+  position: monaco.Position
+  text: string
+}
+
+const suggestionFits = (s: Suggestion | null, model: monaco.editor.ITextModel, position: monaco.IPosition) =>
+  s !== null && s.model === model && s.version === model.getVersionId() && s.position.equals(position)
+
 /**
  * The code editor: Monaco, the editor of VS Code (minimap, multi-cursor,
  * F1 command palette, find/replace, IntelliSense for JS/TS).
  */
 export function CodeEditor({
+  projectId,
   docId,
   path,
   initialContent,
@@ -105,6 +120,9 @@ export function CodeEditor({
   const docsRef = useRef(new Map<string, Doc>())
   const docIdRef = useRef(docId)
   const pathRef = useRef(path)
+  const completionBusyRef = useRef(false)
+  const suggestionRef = useRef<Suggestion | null>(null)
+  const [completionStatus, setCompletionStatus] = useState<{ text: string; error: boolean } | null>(null)
   // The latest callbacks, without rebuilding the editor on every render.
   const callbacks = useRef({ onChange, onSave, onCursorChange })
   callbacks.current = { onChange, onSave, onCursorChange }
@@ -146,7 +164,61 @@ export function CodeEditor({
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
       callbacks.current.onSave(pathRef.current)
     })
+    // The AI answer appears as grey ghost text: Tab accepts it, Esc or typing something else dismisses it.
+    // The provider only returns the answer Ctrl+I fetched, so typing never calls Groq.
+    const suggestions = monaco.languages.registerInlineCompletionsProvider('*', {
+      provideInlineCompletions(model, position) {
+        const suggestion = suggestionRef.current
+        if (!suggestion || !suggestionFits(suggestion, model, position)) return { items: [] }
+        return { items: [{ insertText: suggestion.text, range: monaco.Range.fromPositions(position) }] }
+      },
+      freeInlineCompletions() {},
+    })
+    const showSuggestion = () => editor.trigger('ai-completion', 'editor.action.inlineSuggest.trigger', {})
+
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyI, () => {
+      const model = editor.getModel()
+      const position = editor.getPosition()
+      if (!model || !position || editor.getOption(monaco.editor.EditorOption.readOnly) || completionBusyRef.current) {
+        return
+      }
+      // Only the cursor counts: a selection is dropped, so nothing gets replaced.
+      editor.setPosition(position)
+      // Dismissed with Esc, nothing changed since: show the same answer again.
+      if (suggestionFits(suggestionRef.current, model, position)) {
+        showSuggestion()
+        return
+      }
+
+      const offset = model.getOffsetAt(position)
+      const version = model.getVersionId()
+      const prefix = model.getValue().slice(Math.max(0, offset - 12_000), offset)
+      const suffix = model.getValue().slice(offset, offset + 3_000)
+      completionBusyRef.current = true
+      setCompletionStatus({ text: 'Generating suggestion…', error: false })
+
+      void aiApi
+        .complete(projectId, { language: model.getLanguageId(), prefix, suffix })
+        .then(({ completion }) => {
+          setCompletionStatus(null)
+          // Typed or moved meanwhile: the answer no longer fits, so it's dropped.
+          const current = editor.getPosition()
+          if (editor.getModel() !== model || model.getVersionId() !== version || !current?.equals(position)) return
+          suggestionRef.current = { model, version, position, text: completion }
+          showSuggestion()
+        })
+        .catch((error: unknown) => {
+          setCompletionStatus({
+            text: error instanceof ApiError ? error.message : 'Could not generate a completion.',
+            error: true,
+          })
+        })
+        .finally(() => {
+          completionBusyRef.current = false
+        })
+    })
     editor.onDidChangeModelContent(() => {
+      suggestionRef.current = null
       callbacks.current.onChange(pathRef.current, editor.getValue())
     })
     editor.onDidChangeCursorPosition(({ position }) => {
@@ -155,6 +227,7 @@ export function CodeEditor({
     callbacks.current.onCursorChange?.({ line: 1, column: 1 })
 
     return () => {
+      suggestions.dispose()
       editor.dispose()
       editorRef.current = null
       for (const doc of docs.values()) doc.model.dispose()
@@ -199,5 +272,17 @@ export function CodeEditor({
     }
   }, [openDocIds])
 
-  return <div ref={hostRef} className="code-editor" />
+  return (
+    <div className="code-editor-container">
+      <div ref={hostRef} className="code-editor" />
+      {completionStatus && (
+        <div
+          className={`code-completion-status${completionStatus.error ? ' is-error' : ''}`}
+          role={completionStatus.error ? 'alert' : 'status'}
+        >
+          {completionStatus.text}
+        </div>
+      )}
+    </div>
+  )
 }

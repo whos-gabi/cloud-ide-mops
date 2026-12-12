@@ -311,6 +311,7 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
           <EnvironmentNotice environment={environment} />
           {editor.files.length > 0 ? (
             <EditorPanel
+              projectId={project.id}
               files={editor.files}
               active={active}
               onActivate={activateTab}
@@ -451,6 +452,10 @@ function EmptyEditor() {
         <dd>
           <kbd>F1</kbd>
         </dd>
+        <dt>Suggest code with AI</dt>
+        <dd>
+          <kbd>{mod}I</kbd>
+        </dd>
         <dt>New file or folder</dt>
         <dd>Right-click in the explorer</dd>
       </dl>
@@ -459,6 +464,7 @@ function EmptyEditor() {
 }
 
 interface EditorPanelProps {
+  projectId: string
   files: OpenFile[]
   active: OpenFile | null
   onActivate: (file: OpenFile) => void
@@ -475,6 +481,7 @@ interface EditorPanelProps {
 
 // US07: filele fișierelor deschise și editorul celui activ.
 function EditorPanel({
+  projectId,
   files,
   active,
   onActivate,
@@ -635,6 +642,7 @@ function EditorPanel({
               }
             >
               <CodeEditor
+                projectId={projectId}
                 docId={String(shown.id)}
                 path={shown.path}
                 initialContent={shown.content}
