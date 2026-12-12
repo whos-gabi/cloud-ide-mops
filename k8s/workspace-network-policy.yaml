@@ -1,6 +1,12 @@
-# Workspaces run user code (the terminal), and file-agent has no auth. Only
-# workspace-manager may connect to a workspace pod, and only to file-agent.
-# Everything else is refused, other workspaces included.
+# Workspaces run user code (the terminal), and file-agent has no auth.
+#
+# Ingress: only workspace-manager may connect to a workspace pod, and only to
+# file-agent. Everything else is refused, other workspaces included.
+#
+# Egress (US18): a workspace can resolve names and reach the internet (pip,
+# npm, git clone), but nothing inside the cluster or on private networks:
+# not the backend, Postgres, workspace-manager, other workspaces, the node's
+# private addresses or the cloud metadata service.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -9,10 +15,32 @@ spec:
   podSelector:
     matchExpressions:
       - { key: workspace-id, operator: Exists }
-  policyTypes: [Ingress]
+  policyTypes: [Ingress, Egress]
   ingress:
     - from:
         - podSelector:
             matchLabels: { app: workspace-manager }
       ports:
         - { protocol: TCP, port: 8081 }
+  egress:
+    # DNS, only through the cluster's CoreDNS.
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { k8s-app: kube-dns }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    # The public internet. k3s pods and services are in 10.42.0.0/16 and
+    # 10.43.0.0/16, covered by 10.0.0.0/8.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 100.64.0.0/10
+              - 169.254.0.0/16
+              - 127.0.0.0/8
