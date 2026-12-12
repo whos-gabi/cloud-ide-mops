@@ -1,0 +1,42 @@
+%% Gantt: datele reale vin din istoricul git (commit-uri și merge-uri pe main).
+%% Sarcinile "planificat" sunt estimări pentru ce a rămas.
+gantt
+    title Cloud IDE (MOPS) · planificare și realizare
+    dateFormat YYYY-MM-DD
+    axisFormat %d.%m
+    todayMarker stroke-width:2px,stroke:#D64545
+
+    section Pregătire
+    Cerințe + backlog US pe Trello, estimare      :done, plan, 2026-10-19, 1d
+    Rafinare backlog, decizii PO                  :done, refine, 2026-11-14, 3d
+    Repo, VPS k3s, CI/CD                          :done, infra, 2026-11-15, 2d
+
+    section Iterația 1 · conturi și proiecte
+    Bază de date + MVC backend                    :done, db, 2026-11-16, 1d
+    US01–US03 conturi (TDD)                       :done, us0103, 2026-11-16, 3d
+    workspace-manager + file-agent                :done, wm, 2026-11-16, 1d
+    US04 creare proiect                           :done, us04, 2026-11-16, 1d
+    US08 fișiere și directoare                    :done, us08, 2026-11-16, 1d
+
+    section Iterația 2 · editor și medii
+    US05 listă, US06 redenumire/ștergere          :done, us0506, 2026-11-28, 1d
+    US07 editor + US10 salvare                    :done, us07, 2026-11-28, 2d
+    US16 ștergere mediu                           :done, us16, 2026-11-28, 1d
+    Redesign tip VS Code (Monaco)                 :done, ui, 2026-11-28, 2d
+    US17 terminal integrat                        :done, us17, 2026-11-30, 4d
+    Panou de administrare                         :done, adm, 2026-12-02, 1d
+    US11a/b medii pe limbaje + Run (US12)         :done, us11, 2026-12-04, 2d
+
+    section Iterația 3 · partajare și AI
+    US19 generare link                            :done, us19, 2026-12-06, 4d
+    US20 revocare link                            :done, us20, 2026-12-06, 4d
+    Linkuri de partajare în admin                 :done, admsh, 2026-12-10, 1d
+    Inline Autocomplete (Groq)                    :done, ai, 2026-12-11, 2d
+
+    section Finalizare
+    Diagrame (UC, workflow, ERD, Gantt, trasabilitate) :active, diag, 2026-12-12, 2d
+    US09, US12, US13, US15 completare (planificat)     :crit, fix, 2026-12-12, 3d
+    US18 NetworkPolicy egress (planificat)             :crit, us18, 2026-12-13, 2d
+    US21 vizualizare + US22 copie (planificat)         :us2122, 2026-12-13, 3d
+    Sprint Review + Retrospectivă (planificat)         :retro, 2026-12-16, 1d
+    Prezentare finală (planificat)                     :milestone, pres, 2026-12-17, 0d

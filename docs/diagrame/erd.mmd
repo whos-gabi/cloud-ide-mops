@@ -1,0 +1,34 @@
+%% ERD: baza de date PostgreSQL (din backend/src/database/migrations)
+erDiagram
+    users ||--o{ sessions : "are"
+    users ||--o{ projects : "deține"
+
+    users {
+        uuid id PK "gen_random_uuid()"
+        varchar(254) email UK "lowercase (CHECK)"
+        text passwordHash "scrypt, nu se trimite în API"
+        varchar(16) role "user | admin (CHECK)"
+        timestamptz createdAt
+        timestamptz updatedAt
+    }
+
+    sessions {
+        uuid id PK
+        varchar(64) tokenHash UK "SHA-256 al cookie-ului sid"
+        uuid userId FK "ON DELETE CASCADE, indexat"
+        timestamptz expiresAt
+        varchar(512) userAgent "nullable"
+        timestamptz lastSeenAt
+        timestamptz createdAt
+    }
+
+    projects {
+        uuid id PK
+        uuid userId FK "ON DELETE CASCADE"
+        varchar(100) name "unic per user, fără diferență de litere"
+        varchar(16) language "python | javascript | java | cpp"
+        varchar(63) workspaceId UK "ws-uuid în Kubernetes"
+        varchar(64) shareToken UK "nullable, link de partajare"
+        timestamptz createdAt
+        timestamptz updatedAt
+    }

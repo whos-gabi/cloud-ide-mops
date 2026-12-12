@@ -1,0 +1,106 @@
+@startuml use-case
+' Use Case Diagram: Cloud IDE (MOPS)
+' Sursa: cardurile din Trello (US01–US22) și codul de pe main. US02b (Google/GitHub) a fost scos.
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam usecase {
+  BackgroundColor #F5F9FF
+  BorderColor #3A6EA5
+}
+skinparam actorStyle awesome
+
+actor "Vizitator" as Guest
+actor "Utilizator" as User
+actor "Administrator" as Admin
+actor "Kubernetes\n(workspace-manager)" as K8s <<sistem>>
+actor "Groq AI" as Groq <<sistem>>
+
+User <|-- Admin
+
+rectangle "Cloud IDE" {
+  package "Conturi (RF1)" {
+    usecase "Creare cont\n(US01)" as UC01
+    usecase "Autentificare\n(US02)" as UC02
+    usecase "Deconectare\n(US03)" as UC03
+  }
+
+  package "Proiecte (RF2)" {
+    usecase "Creare proiect\ncu limbaj (US04)" as UC04
+    usecase "Listare proiecte\n(US05)" as UC05
+    usecase "Redenumire / ștergere\nproiect (US06)" as UC06
+  }
+
+  package "Editor și fișiere (RF3, RF4)" {
+    usecase "Editare cod cu\nevidențiere sintaxă (US07)" as UC07
+    usecase "Creare / ștergere\nfișiere și directoare (US08)" as UC08
+    usecase "Redenumire / mutare\nfișiere (US09)" as UC09
+    usecase "Salvare modificări\n(US10)" as UC10
+    usecase "Sugestii de cod AI\n(Inline Autocomplete)" as UCAI
+  }
+
+  package "Medii și execuție (RF5–RF9)" {
+    usecase "Pornire / oprire\nmediu (US15)" as UC15
+    usecase "Vizualizare stare\nmediu (US14)" as UC14
+    usecase "Ștergere mediu\n(US16)" as UC16
+    usecase "Rulare program\n(US12)" as UC12
+    usecase "Vizualizare erori\n(US13)" as UC13
+    usecase "Terminal integrat\n(US17)" as UC17
+    usecase "Mediu izolat cu limite\n(US11a/b, US18)" as UC18
+  }
+
+  package "Partajare – inovare (RF10–RF12)" {
+    usecase "Generare link\n(US19)" as UC19
+    usecase "Revocare link\n(US20)" as UC20
+    usecase "Vizualizare proiect\npartajat (US21)" as UC21
+    usecase "Salvare copie\n(US22)" as UC22
+  }
+
+  package "Administrare" {
+    usecase "Gestionare utilizatori,\nsesiuni și medii" as UCADM
+  }
+}
+
+Guest --> UC01
+Guest --> UC02
+Guest --> UC21
+
+User --> UC03
+User --> UC04
+User --> UC05
+User --> UC06
+User --> UC07
+User --> UC08
+User --> UC09
+User --> UC10
+User --> UC15
+User --> UC14
+User --> UC16
+User --> UC12
+User --> UC17
+User --> UC19
+User --> UC20
+User --> UC22
+User --> UCAI
+
+Admin --> UCADM
+
+' Așezare pe două coloane (doar pentru lizibilitate)
+UC02 -[hidden]-> UC19
+UC05 -[hidden]-> UCADM
+UC08 -[hidden]-> UC15
+
+UC12 .> UC10 : <<include>>\nsalvare automată
+UC13 .> UC12 : <<extend>>\neroare la rulare
+UC12 .> UC18 : <<include>>
+UC17 .> UC18 : <<include>>
+UC22 .> UC02 : <<include>>
+UC07 <. UCAI : <<extend>>
+
+UC04 --> K8s
+UC15 --> K8s
+UC16 --> K8s
+UC18 --> K8s
+UCAI --> Groq
+@enduml
