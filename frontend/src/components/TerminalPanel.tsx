@@ -21,6 +21,9 @@ interface TerminalPanelProps {
   runRequest: TerminalRunRequest | null
   onRunRequestHandled: (id: number) => void
   onClose: () => void
+  // Called once a command typed in a terminal has finished printing, so the
+  // explorer can show files the command created or deleted (issue #32).
+  onCommandSettled?: () => void
 }
 
 export function TerminalPanel({
@@ -28,6 +31,7 @@ export function TerminalPanel({
   runRequest,
   onRunRequestHandled,
   onClose,
+  onCommandSettled,
 }: TerminalPanelProps) {
   const [sessions, setSessions] = useState<TerminalSession[]>(() => [
     { id: 1, connectionState: 'connecting', initialCommand: runRequest?.command },
@@ -129,6 +133,7 @@ export function TerminalPanel({
           active={session.id === activeId}
           initialCommand={session.initialCommand}
           onConnectionStateChange={updateConnectionState}
+          onCommandSettled={onCommandSettled}
         />
       ))}
     </section>
@@ -141,7 +146,11 @@ interface TerminalSessionProps {
   active: boolean
   initialCommand?: string
   onConnectionStateChange: (id: number, state: ConnectionState) => void
+  onCommandSettled?: () => void
 }
+
+// How long the output must stay quiet after Enter before a command counts as done.
+const COMMAND_SETTLE_MS = 500
 
 function TerminalSession({
   id,
@@ -149,8 +158,14 @@ function TerminalSession({
   active,
   initialCommand,
   onConnectionStateChange,
+  onCommandSettled,
 }: TerminalSessionProps) {
   const hostRef = useRef<HTMLDivElement>(null)
+  // The latest callback, without reconnecting the terminal when it changes.
+  const onCommandSettledRef = useRef(onCommandSettled)
+  useEffect(() => {
+    onCommandSettledRef.current = onCommandSettled
+  }, [onCommandSettled])
   const activeRef = useRef(active)
   const fitAddonRef = useRef<FitAddon | null>(null)
   const reportConnectionState = useCallback(
@@ -190,8 +205,26 @@ function TerminalSession({
     })
     resizeObserver.observe(host)
 
+    // After Enter, wait for the command's output to go quiet, then report it.
+    let commandPending = initialCommand !== undefined
+    let settleTimer: ReturnType<typeof setTimeout> | null = null
+    const settleSoon = () => {
+      if (!commandPending) return
+      if (settleTimer) clearTimeout(settleTimer)
+      settleTimer = setTimeout(() => {
+        settleTimer = null
+        commandPending = false
+        onCommandSettledRef.current?.()
+      }, COMMAND_SETTLE_MS)
+    }
+
     const input = terminal.onData((data) => {
-      if (socket.readyState === WebSocket.OPEN) socket.send(data)
+      if (socket.readyState !== WebSocket.OPEN) return
+      socket.send(data)
+      if (data.includes('\r')) {
+        commandPending = true
+        settleSoon()
+      }
     })
 
     socket.addEventListener('open', () => {
@@ -205,6 +238,7 @@ function TerminalSession({
     })
     socket.addEventListener('message', (event: MessageEvent<string | ArrayBuffer | Blob>) => {
       if (disposed) return
+      settleSoon()
       if (typeof event.data === 'string') {
         terminal.write(event.data)
       } else if (event.data instanceof ArrayBuffer) {
@@ -225,6 +259,7 @@ function TerminalSession({
 
     return () => {
       disposed = true
+      if (settleTimer) clearTimeout(settleTimer)
       resizeObserver.disconnect()
       input.dispose()
       fitAddonRef.current = null
