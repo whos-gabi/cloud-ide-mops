@@ -33,6 +33,9 @@ jobs:
       - run: npm ci
       - run: npm run lint --if-present
       - run: npm run build
+      # Frontend unit tests (the backend's need Postgres, see test-backend).
+      - if: matrix.app == 'frontend'
+        run: npm test
 
   # Backend tests against a throwaway Postgres.
   test-backend:
