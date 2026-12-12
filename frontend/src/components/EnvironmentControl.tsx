@@ -10,6 +10,7 @@ export interface EnvironmentControls {
   error: string | null
   refresh: () => void
   start: () => Promise<void>
+  stop: () => Promise<void>
   remove: () => Promise<void>
 }
 
@@ -35,8 +36,8 @@ function useStart(environment: EnvironmentControls) {
 }
 
 /**
- * The environment's status in the status bar (US16). A click opens a menu to
- * start it or delete it. Project files live on a separate volume and stay.
+ * The environment's status in the status bar (US14–US16). A click opens a menu
+ * to start, stop or delete it. Project files live on a separate volume and stay.
  */
 export function EnvironmentStatusItem({ environment }: { environment: EnvironmentControls }) {
   const { status, error } = environment
@@ -45,12 +46,32 @@ export function EnvironmentStatusItem({ environment }: { environment: Environmen
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const { starting, startError, start } = useStart(environment)
+  const [stopping, setStopping] = useState(false)
+  const [stopError, setStopError] = useState<string | null>(null)
 
-  const label = starting ? 'Starting…' : status ? ENVIRONMENT_LABELS[status] : error ? 'Unavailable' : '…'
+  // US15: the pod stops, the files stay; programs and terminals end with it.
+  const stop = async () => {
+    setStopping(true)
+    setStopError(null)
+    try {
+      await environment.stop()
+    } catch (err) {
+      setStopError(errorMessage(err))
+    } finally {
+      setStopping(false)
+    }
+  }
+
+  const label = stopping ? 'Stopping…' : starting ? 'Starting…' : status ? ENVIRONMENT_LABELS[status] : error ? 'Unavailable' : '…'
   const canStart = status === 'deleted' || status === 'stopped'
 
   const items: ContextMenuItem[] = [
-    { label: 'Start Environment', disabled: !canStart || starting, onSelect: () => void start() },
+    { label: 'Start Environment', disabled: !canStart || starting || stopping, onSelect: () => void start() },
+    {
+      label: 'Stop Environment',
+      disabled: (status !== 'running' && status !== 'starting') || starting || stopping,
+      onSelect: () => void stop(),
+    },
     { label: 'Refresh Status', onSelect: environment.refresh },
     { separator: true },
     {
@@ -77,7 +98,7 @@ export function EnvironmentStatusItem({ environment }: { environment: Environmen
     }
   }
 
-  const problem = startError ?? (!status ? error : null)
+  const problem = startError ?? stopError ?? (!status ? error : null)
 
   return (
     <>
