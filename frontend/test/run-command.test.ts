@@ -1,0 +1,77 @@
+// US12 · Rulare program și afișarea ieșirii · US13 · Afișarea erorilor
+//
+// Runs the real command that the Run button types into the terminal, with
+// bash, in a temporary folder standing for /workspace.
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, describe, it } from 'node:test'
+import { buildRunCommand } from '../src/utils/run-command.ts'
+
+const RED = '\u001b[31m'
+const workspace = mkdtempSync(join(tmpdir(), 'cloud-ide-run-'))
+after(() => rmSync(workspace, { recursive: true, force: true }))
+
+type Language = Parameters<typeof buildRunCommand>[0]
+
+function run(language: Language, name: string, source: string, timeLimitSeconds?: number) {
+  writeFileSync(join(workspace, name), source)
+  const command = buildRunCommand(language, name, 1, { root: workspace, timeLimitSeconds })
+  // The terminal's shell is /bin/sh: the command must work there.
+  const started = Date.now()
+  const result = spawnSync('/bin/sh', ['-c', command], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  return { output: result.stdout + result.stderr, stdout: result.stdout, stderr: result.stderr, seconds: (Date.now() - started) / 1000 }
+}
+
+// Lines of the output, with their colour codes.
+const linesWith = (output: string, text: string) => output.split('\n').filter((line) => line.includes(text))
+
+describe('Run command', () => {
+  it('shows normal output as is and says the program ended', () => {
+    const { stdout } = run('python', 'ok.py', 'print("hello")\n')
+    assert.deepEqual(linesWith(stdout, 'hello'), ['hello'])
+    assert.match(stdout, /Program exited with code 0/)
+  })
+
+  it('shows errors in red, with the file and line, and the exit code (US13)', () => {
+    const { output } = run('python', 'bad.py', 'x = 1\nprint(undefined_name)\n')
+    const traceback = linesWith(output, 'line 2')
+    assert.equal(traceback.length, 1)
+    assert.ok(traceback[0].includes('bad.py'))
+    assert.ok(traceback[0].startsWith(RED), 'the error line is red')
+    assert.ok(linesWith(output, 'NameError')[0].startsWith(RED))
+    assert.match(output, /Program exited with code 1/)
+  })
+
+  it('keeps output and errors apart when a program writes both', () => {
+    const { output } = run('javascript', 'both.js', 'console.log("out"); console.error("err")\n')
+    assert.deepEqual(linesWith(output, 'out').filter((l) => !l.includes('exited')), ['out'])
+    assert.ok(linesWith(output, 'err')[0].startsWith(RED))
+  })
+
+  it('stops a program over the time limit, with an explicit message (US12)', () => {
+    const { output, seconds } = run('python', 'loop.py', 'while True:\n    pass\n', 1)
+    assert.ok(seconds < 6, `stopped after ${seconds} s`)
+    assert.match(output, /Time limit exceeded: the program was stopped after 1 s/)
+  })
+
+  it('says when C++ code does not compile, and does not run it', () => {
+    const { output } = run('cpp', 'broken.cpp', 'int main() { return x; }\n')
+    assert.ok(linesWith(output, 'error')[0].startsWith(RED))
+    assert.match(output, /Compilation failed/)
+    assert.doesNotMatch(output, /Program exited/)
+  })
+
+  it('compiles and runs C++, cleaning up the binary', () => {
+    const { stdout } = run('cpp', 'hello.cpp', '#include <cstdio>\nint main() { std::puts("hi from c++"); }\n')
+    assert.deepEqual(linesWith(stdout, 'hi from c++'), ['hi from c++'])
+    assert.match(stdout, /Program exited with code 0/)
+  })
+
+  it('handles file names with spaces and quotes', () => {
+    const { stdout } = run('python', "it's a test.py", 'print("quoted")\n')
+    assert.deepEqual(linesWith(stdout, 'quoted'), ['quoted'])
+  })
+})

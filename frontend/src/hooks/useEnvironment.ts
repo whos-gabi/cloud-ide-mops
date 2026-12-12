@@ -49,11 +49,17 @@ export function useEnvironment(projectId: string) {
     setError(null)
   }, [projectId])
 
+  const stop = useCallback(async () => {
+    const res = await environmentApi.stop(projectId)
+    setStatus(res.status)
+    setError(null)
+  }, [projectId])
+
   const remove = useCallback(async () => {
     await environmentApi.remove(projectId)
     setStatus('deleted')
     setError(null)
   }, [projectId])
 
-  return { status, error, refresh, start, remove }
+  return { status, error, refresh, start, stop, remove }
 }

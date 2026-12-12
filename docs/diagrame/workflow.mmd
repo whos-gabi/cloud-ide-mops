@@ -1,0 +1,30 @@
+%% Fluxul de dezvoltare al unui User Story (identic cu listele de pe Trello)
+flowchart LR
+    PB["Product Backlog<br/><i>US scris cu INVEST<br/>+ criterii de acceptare</i>"]
+    SB["Sprint Backlog<br/><i>estimat prin Planning Poker,<br/>ales în Sprint Planning</i>"]
+    IP["In Progress<br/><i>membrul își dă Join,<br/>branch feature/usXX<br/>TDD: Red → Green → Refactor</i>"]
+    CR["Code Review<br/><i>PR spre main; CI: build, test-backend,<br/>test-go, infra-check, deploy-rehearsal</i>"]
+    CI{"CI verde?"}
+    RV{"Review<br/>aprobat?"}
+    TE["Testing<br/><i>merge → deploy automat<br/>pe ide.filegrid.cc.cd</i>"]
+    AC{"Toate criteriile<br/>de acceptare OK<br/>pe site? (DoD)"}
+    DN["Done"]
+
+    PB -->|Sprint Planning| SB
+    SB -->|Join + start| IP
+    IP -->|PR deschis| CR
+    CR --> CI
+    CI -->|nu| IP
+    CI -->|da| RV
+    RV -->|cereri de modificare| IP
+    RV -->|da, merge| TE
+    TE --> AC
+    AC -->|bug găsit| IP
+    AC -->|da| DN
+
+    classDef list fill:#E8F1FB,stroke:#3A6EA5,color:#0B2545
+    classDef done fill:#E3F4E1,stroke:#3C8D2F,color:#123A0E
+    classDef gate fill:#FFF6DD,stroke:#C9971C,color:#4A3500
+    class PB,SB,IP,CR,TE list
+    class DN done
+    class CI,RV,AC gate

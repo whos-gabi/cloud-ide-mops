@@ -248,6 +248,28 @@ export async function startFakeWorkspaceManager({
       return new Answer(204)
     }
 
+    // US09. Like the file agent: files or directories (with everything in
+    // them), never over an existing name, never a directory into itself.
+    if (method === 'POST' && (rest === '/files/move' || rest === '/files/rename')) {
+      const workspace = workspaceFor(id)
+      const path = cleanPath(url.searchParams.get('path'))
+      const destination = cleanPath(url.searchParams.get('destination'))
+      const entry = workspace.files.get(path)
+      if (!entry) throw new Answer(404, 'file not found')
+      if (entry.type === 'directory' && (destination === path || destination.startsWith(`${path}/`))) {
+        throw new Answer(400, 'cannot move a directory into itself')
+      }
+      if (workspace.files.has(destination)) throw new Answer(409, 'destination already exists')
+      requireParentDirectory(workspace, destination)
+      for (const [childPath, child] of [...workspace.files]) {
+        if (childPath === path || childPath.startsWith(`${path}/`)) {
+          workspace.files.delete(childPath)
+          workspace.files.set(destination + childPath.slice(path.length), child)
+        }
+      }
+      return new Answer(204)
+    }
+
     if (method === 'DELETE' && rest === '/directories') {
       const workspace = workspaceFor(id)
       const path = cleanPath(url.searchParams.get('path'))

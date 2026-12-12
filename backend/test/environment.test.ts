@@ -205,3 +205,71 @@ describe('POST /api/projects/:projectId/environment/start', () => {
     assert.equal((await start(project, null)).status, 401)
   })
 })
+
+// US15 · Pornire și oprire mediu
+describe('POST /api/projects/:projectId/environment/stop', () => {
+  const stop = (project: TestProject, as: TestUser | null = project.owner) =>
+    call(as, 'POST', `/api/projects/${project.id}/environment/stop`)
+
+  it('stops the environment and keeps the files', async () => {
+    const project = await newProject()
+    project.workspace.files.set('notite.txt', { type: 'file', content: 'rămân' })
+
+    const res = await stop(project)
+
+    assert.equal(res.status, 200)
+    assert.equal((await res.json()).status, 'stopped')
+    assert.equal(await status(project), 'stopped')
+    assert.equal(project.workspace.environment, 'stopped')
+    assert.equal((await listRoot(project)).status, 503)
+    assert.deepEqual([...project.workspace.files.keys()].sort(), ['main.py', 'notite.txt'])
+  })
+
+  it('starts again with the same files', async () => {
+    const project = await newProject()
+    assert.equal((await stop(project)).status, 200)
+    assert.equal((await (await start(project)).json()).status, 'running')
+    const list = await listRoot(project)
+    assert.equal(list.status, 200)
+    assert.deepEqual(
+      (await list.json()).entries.map((e: { name: string }) => e.name),
+      ['main.py'],
+    )
+  })
+
+  it('can be called again on a stopped environment', async () => {
+    const project = await newProject()
+    assert.equal((await stop(project)).status, 200)
+    const res = await stop(project)
+    assert.equal(res.status, 200)
+    assert.equal((await res.json()).status, 'stopped')
+  })
+
+  it('leaves a deleted environment deleted', async () => {
+    const project = await newProject()
+    assert.equal((await deleteEnvironment(project)).status, 204)
+    const res = await stop(project)
+    assert.equal(res.status, 200)
+    assert.equal((await res.json()).status, 'deleted')
+    assert.equal(project.workspace.environment, 'deleted')
+  })
+
+  it('answers 404 for someone else’s project and leaves it running', async () => {
+    const project = await newProject()
+    assert.equal((await stop(project, await loggedIn())).status, 404)
+    assert.equal(project.workspace.environment, 'running')
+  })
+
+  it('needs a logged-in user', async () => {
+    const project = await newProject()
+    assert.equal((await stop(project, null)).status, 401)
+  })
+
+  it('answers 503 when workspace-manager can’t be reached', async () => {
+    const project = await newProject()
+    await workspaces.close()
+    const res = await stop(project)
+    assert.equal(res.status, 503)
+    assert.equal((await res.json()).code, 'WORKSPACE_UNAVAILABLE')
+  })
+})

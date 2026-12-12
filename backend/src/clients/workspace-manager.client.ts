@@ -92,6 +92,11 @@ export const workspaceManager = {
     await request('POST', `${workspacePath(workspaceId)}/start`)
   },
 
+  // US15. Scales the environment to zero; the files stay on their volume.
+  async stopWorkspace(workspaceId: string): Promise<void> {
+    await request('POST', `${workspacePath(workspaceId)}/stop`)
+  },
+
   // US16. Deletes the environment (the pod), keeps the files. Succeeds if it's already gone.
   async deleteEnvironment(workspaceId: string): Promise<void> {
     await request('DELETE', `${workspacePath(workspaceId)}/environment`)
@@ -122,6 +127,13 @@ export const workspaceManager = {
   async listDirectory(workspaceId: string, path: string): Promise<WorkspaceDirectory> {
     const text = await request('GET', `${workspacePath(workspaceId)}/files/list`, { query: { path } })
     return JSON.parse(text) as WorkspaceDirectory
+  },
+
+  // US09. A file or a directory with everything in it. 409 if `destination`
+  // exists, 404 if `path` or the destination's directory is missing, 400 for
+  // a directory into itself.
+  async moveEntry(workspaceId: string, path: string, destination: string): Promise<void> {
+    await request('POST', `${workspacePath(workspaceId)}/files/move`, { query: { path, destination } })
   },
 
   // Regular files only.

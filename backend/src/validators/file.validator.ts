@@ -34,10 +34,8 @@ export const listFilesQuerySchema = z.object({
   path: path.default(''),
 })
 
-export const createEntrySchema = z.object({
-  // The directory to create in; "" is the project root.
-  parent: path.default(''),
-  name: z
+// A new file or directory name: one path segment.
+const entryName = z
     .string({ error: NAME_REQUIRED })
     .trim()
     // "ă" typed as one character or as "a" + accent is the same name.
@@ -48,8 +46,21 @@ export const createEntrySchema = z.object({
     .refine((name) => !CONTROL_OR_INVISIBLE.test(name), {
       error: 'The name cannot contain control or invisible characters.',
     })
-    .refine((name) => Buffer.byteLength(name) <= MAX_NAME_BYTES, { error: 'The name is too long.' }),
+    .refine((name) => Buffer.byteLength(name) <= MAX_NAME_BYTES, { error: 'The name is too long.' })
+
+export const createEntrySchema = z.object({
+  // The directory to create in; "" is the project root.
+  parent: path.default(''),
+  name: entryName,
   type: z.enum(['file', 'directory'], { error: 'Choose file or folder.' }),
+})
+
+// US09. Rename (same parent, new name) and move (new parent) are one call.
+export const moveEntrySchema = z.object({
+  path: path.refine((value) => value !== '', { error: 'Choose what to move.' }),
+  // The directory to move into; "" is the project root.
+  parent: path.default(''),
+  name: entryName,
 })
 
 export const deleteEntryQuerySchema = z.object({
@@ -63,5 +74,6 @@ export const fileContentQuerySchema = z.object({
 })
 
 export type CreateEntryInput = z.output<typeof createEntrySchema>
+export type MoveEntryInput = z.output<typeof moveEntrySchema>
 export type DeleteEntryInput = z.output<typeof deleteEntryQuerySchema>
 export type FileContentQuery = z.output<typeof fileContentQuerySchema>

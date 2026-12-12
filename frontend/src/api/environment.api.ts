@@ -10,6 +10,10 @@ export const environmentApi = {
   start: (projectId: string) =>
     apiRequest<{ status: EnvironmentStatus }>(`${endpoint(projectId)}/start`, { method: 'POST' }),
 
+  // US15: oprește mediul; fișierele rămân, iar următoarea pornire le regăsește.
+  stop: (projectId: string) =>
+    apiRequest<{ status: EnvironmentStatus }>(`${endpoint(projectId)}/stop`, { method: 'POST' }),
+
   // US16: șterge mediul de lucru; proiectul și fișierele rămân.
   remove: (projectId: string) => apiRequest<void>(endpoint(projectId), { method: 'DELETE' }),
 }

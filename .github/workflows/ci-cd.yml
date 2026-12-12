@@ -33,6 +33,9 @@ jobs:
       - run: npm ci
       - run: npm run lint --if-present
       - run: npm run build
+      # Frontend unit tests (the backend's need Postgres, see test-backend).
+      - if: matrix.app == 'frontend'
+        run: npm test
 
   # Backend tests against a throwaway Postgres.
   test-backend:
@@ -278,6 +281,27 @@ jobs:
           ws=$(k get deploy -l app.kubernetes.io/managed-by=workspace-manager -o jsonpath='{.items[0].metadata.name}')
           left=$(k exec "deploy/$ws" -c workspace-runtime -- ls -A /workspace)
           [ "$left" = "main.py" ] || { echo "::error::workspace should hold only main.py, has: $left"; exit 1; }
+
+      # US18: from inside a workspace, nothing in the cluster answers, while
+      # DNS and the internet (pip, npm) still work.
+      - name: Workspace network isolation
+        run: |
+          k() { kubectl --kubeconfig "$ADMIN_KUBECONFIG" -n cloud-ide "$@"; }
+          ws=$(k get deploy -l app.kubernetes.io/managed-by=workspace-manager -o jsonpath='{.items[0].metadata.name}')
+          in_ws() { k exec "deploy/$ws" -c workspace-runtime -- bash -c "$1"; }
+          # reach <host> <port>: 0 if a TCP connection opens within 5 s.
+          for target in "backend 3000" "postgres 5432" "workspace-manager 8080" \
+                        "kubernetes.default 443"; do
+            set -- $target
+            if in_ws "timeout 5 bash -c '</dev/tcp/$1/$2'" 2>/dev/null; then
+              echo "::error::a workspace can connect to $1:$2"; exit 1
+            fi
+            echo "blocked: $1:$2"
+          done
+          in_ws 'getent hosts pypi.org' || { echo "::error::DNS does not work in a workspace"; exit 1; }
+          in_ws 'curl -sS -o /dev/null --max-time 20 https://pypi.org/simple/' \
+            || { echo "::error::a workspace cannot reach the internet"; exit 1; }
+          echo "internet: ok"
 
       # Posted as annotations, so the reason shows on the PR's checks page
       # without opening the job log.

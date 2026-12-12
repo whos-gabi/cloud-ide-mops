@@ -18,6 +18,12 @@ export async function startEnvironment(req: Request, res: Response): Promise<voi
   res.json({ status: await environmentService.start(project) })
 }
 
+// POST /api/projects/:projectId/environment/stop. US15: the files stay.
+export async function stopEnvironment(req: Request, res: Response): Promise<void> {
+  const project = await ownedProject(req)
+  res.json({ status: await environmentService.stop(project) })
+}
+
 // DELETE /api/projects/:projectId/environment. US16: the files stay.
 export async function deleteEnvironment(req: Request, res: Response): Promise<void> {
   const project = await ownedProject(req)

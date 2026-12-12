@@ -7,6 +7,7 @@ import {
   deleteEntryQuerySchema,
   fileContentQuerySchema,
   listFilesQuerySchema,
+  moveEntrySchema,
 } from '../validators/file.validator.js'
 import { validate } from '../validators/validate.js'
 
@@ -25,6 +26,14 @@ export async function createEntry(req: Request, res: Response): Promise<void> {
   const project = await ownedProject(req)
   const input = validate(createEntrySchema, req.body)
   res.status(201).json({ entry: await fileService.create(project, input) })
+}
+
+// POST /api/projects/:projectId/files/move, { path, parent, name }. US09:
+// rename (same parent) and move (another parent).
+export async function moveEntry(req: Request, res: Response): Promise<void> {
+  const project = await ownedProject(req)
+  const input = validate(moveEntrySchema, req.body)
+  res.json({ entry: await fileService.move(project, input) })
 }
 
 // DELETE /api/projects/:projectId/files?path=&type=

@@ -212,3 +212,84 @@ func TestWritingContentToADirectoryIsABadRequest(t *testing.T) {
 		t.Fatalf("the directory must stay a directory: %v", err)
 	}
 }
+
+// US09: a name stays unique in its directory, so a rename or a move never
+// overwrites what is already there.
+func TestHandleRenameRefusesAnExistingDestination(t *testing.T) {
+	agent, dir := newTestAgent(t)
+	for name, content := range map[string]string{"a.txt": "a", "b.txt": "b"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0644); err != nil {
+			t.Fatalf("create %s: %v", name, err)
+		}
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/files/rename?path=a.txt&destination=b.txt", nil)
+	rec := httptest.NewRecorder()
+	agent.handleRename(rec, req)
+
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("expected status %d, got %d", http.StatusConflict, rec.Code)
+	}
+	for name, want := range map[string]string{"a.txt": "a", "b.txt": "b"} {
+		if got, err := os.ReadFile(filepath.Join(dir, name)); err != nil || string(got) != want {
+			t.Fatalf("expected %s to keep %q, got %q and error %v", name, want, got, err)
+		}
+	}
+}
+
+// US09: directories move with everything in them.
+func TestHandleMoveMovesDirectoryWithItsContent(t *testing.T) {
+	agent, dir := newTestAgent(t)
+	if err := os.MkdirAll(filepath.Join(dir, "src", "util"), 0755); err != nil {
+		t.Fatalf("create source directory: %v", err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "lib"), 0755); err != nil {
+		t.Fatalf("create destination directory: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "src", "util", "x.py"), []byte("x"), 0644); err != nil {
+		t.Fatalf("create file: %v", err)
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/files/move?path=src&destination=lib/src", nil)
+	rec := httptest.NewRecorder()
+	agent.handleMove(rec, req)
+
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("expected status %d, got %d: %s", http.StatusNoContent, rec.Code, rec.Body.String())
+	}
+	if got, err := os.ReadFile(filepath.Join(dir, "lib", "src", "util", "x.py")); err != nil || string(got) != "x" {
+		t.Fatalf("expected moved file, got %q and error %v", got, err)
+	}
+}
+
+func TestHandleMoveRefusesADirectoryIntoItself(t *testing.T) {
+	agent, dir := newTestAgent(t)
+	if err := os.MkdirAll(filepath.Join(dir, "src", "inner"), 0755); err != nil {
+		t.Fatalf("create directory: %v", err)
+	}
+
+	for _, destination := range []string{"src/src", "src/inner/src"} {
+		req := httptest.NewRequest(http.MethodPost, "/files/move?path=src&destination="+destination, nil)
+		rec := httptest.NewRecorder()
+		agent.handleMove(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("%s: expected status %d, got %d", destination, http.StatusBadRequest, rec.Code)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "src", "inner")); err != nil {
+		t.Fatalf("expected the directory to stay in place: %v", err)
+	}
+}
+
+func TestHandleMoveRefusesTheRoot(t *testing.T) {
+	agent, _ := newTestAgent(t)
+
+	req := httptest.NewRequest(http.MethodPost, "/files/move?path=&destination=x", nil)
+	rec := httptest.NewRecorder()
+	agent.handleMove(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected status %d, got %d", http.StatusBadRequest, rec.Code)
+	}
+}

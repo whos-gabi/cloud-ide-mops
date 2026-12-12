@@ -144,13 +144,27 @@ func (a *FileAgent) handleMovePath(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	info, err := a.root.Stat(source)
+	// Lstat: a symlink is never followed out of the workspace.
+	info, err := a.root.Lstat(source)
 	if err != nil {
 		handleFileError(w, err)
 		return
 	}
-	if !info.Mode().IsRegular() {
-		writeError(w, http.StatusBadRequest, "path is not a regular file")
+	if !info.Mode().IsRegular() && !info.IsDir() {
+		writeError(w, http.StatusBadRequest, "path is not a file or a directory")
+		return
+	}
+	// A directory can't go inside itself.
+	if info.IsDir() && (destination == source || strings.HasPrefix(destination, source+string(filepath.Separator))) {
+		writeError(w, http.StatusBadRequest, "cannot move a directory into itself")
+		return
+	}
+	// US09: names stay unique; rename would silently replace a file.
+	if _, err := a.root.Lstat(destination); err == nil {
+		writeError(w, http.StatusConflict, "destination already exists")
+		return
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		handleFileError(w, err)
 		return
 	}
 
