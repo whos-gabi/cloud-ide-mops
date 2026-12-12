@@ -73,6 +73,9 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
   const environment = useEnvironment(projectId)
   // Când mediul (re)devine pornit, arborele își reîncarcă fișierele.
   const [treeKey, setTreeKey] = useState(0)
+  // Bumped after terminal commands, so the explorer shows what they changed.
+  const [treeRefresh, setTreeRefresh] = useState(0)
+  const refreshTree = useCallback(() => setTreeRefresh((n) => n + 1), [])
   const [lastEnvStatus, setLastEnvStatus] = useState(environment.status)
   if (environment.status !== lastEnvStatus) {
     setLastEnvStatus(environment.status)
@@ -286,6 +289,7 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
             modifiedPaths={editor.dirtyPaths}
             onDeleted={(entry) => editor.closeDeleted(entry.path)}
             onMoved={(from, to) => editor.relocate(from, to)}
+            refreshSignal={treeRefresh}
           />
         </aside>
 
@@ -315,6 +319,7 @@ function ProjectWorkspace({ projectId }: { projectId: string }) {
               projectId={project.id}
               runRequest={terminalRunRequest}
               onRunRequestHandled={acknowledgeRunRequest}
+              onCommandSettled={refreshTree}
               onClose={() => {
                 setTerminalOpen(false)
                 setTerminalRunRequest(null)

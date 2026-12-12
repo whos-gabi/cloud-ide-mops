@@ -55,6 +55,9 @@ interface FileTreeProps {
   onDeleted?: (entry: FileEntry) => void
   // US09: after a rename or move, so open tabs follow the file.
   onMoved?: (from: string, to: string) => void
+  // Bumped when files may have changed outside the explorer (e.g. a command in
+  // the terminal, issue #32): every shown folder is loaded again.
+  refreshSignal?: number
 }
 
 const NETWORK_ERROR = 'Could not reach the server.'
@@ -97,6 +100,7 @@ export function FileTree({
   modifiedPaths,
   onDeleted,
   onMoved,
+  refreshSignal = 0,
 }: FileTreeProps) {
   const [dirs, setDirs] = useState<Record<string, DirectoryState>>({
     [ROOT_PATH]: { status: 'loading', entries: [] },
@@ -536,6 +540,14 @@ export function FileTree({
   const refresh = () => {
     for (const path of [ROOT_PATH, ...expanded]) fetchDirectory(path)
   }
+
+  const refreshRef = useRef(refresh)
+  useEffect(() => {
+    refreshRef.current = refresh
+  })
+  useEffect(() => {
+    if (refreshSignal > 0) refreshRef.current()
+  }, [refreshSignal])
 
   const collapseAll = () => {
     if (!creating) setDraft(null)
