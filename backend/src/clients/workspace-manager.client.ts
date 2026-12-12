@@ -92,6 +92,11 @@ export const workspaceManager = {
     await request('POST', `${workspacePath(workspaceId)}/start`)
   },
 
+  // US15. Scales the environment to zero; the files stay on their volume.
+  async stopWorkspace(workspaceId: string): Promise<void> {
+    await request('POST', `${workspacePath(workspaceId)}/stop`)
+  },
+
   // US16. Deletes the environment (the pod), keeps the files. Succeeds if it's already gone.
   async deleteEnvironment(workspaceId: string): Promise<void> {
     await request('DELETE', `${workspacePath(workspaceId)}/environment`)

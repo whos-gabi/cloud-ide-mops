@@ -47,6 +47,18 @@ export class EnvironmentService {
     }
   }
 
+  // US15. Stops the pod; the files stay and the next start brings them back.
+  // A deleted environment (US16) has nothing to stop and stays deleted.
+  async stop(project: Project): Promise<WorkspaceStatus> {
+    try {
+      if ((await workspaceManager.getStatus(project.workspaceId)) === 'deleted') return 'deleted'
+      await workspaceManager.stopWorkspace(project.workspaceId)
+      return await workspaceManager.getStatus(project.workspaceId)
+    } catch (err) {
+      throw toHttpError(err)
+    }
+  }
+
   // US16. Frees the environment's resources; the project and its files stay.
   async delete(project: Project): Promise<void> {
     try {

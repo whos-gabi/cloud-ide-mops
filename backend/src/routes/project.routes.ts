@@ -1,5 +1,5 @@
 import express, { Router } from 'express'
-import { deleteEnvironment, getEnvironment, startEnvironment } from '../controllers/environment.controller.js'
+import { deleteEnvironment, getEnvironment, startEnvironment, stopEnvironment } from '../controllers/environment.controller.js'
 import {
   createEntry,
   deleteEntry,
@@ -46,6 +46,7 @@ projectRouter.put(
 )
 projectRouter.get('/:projectId/environment', getEnvironment)
 projectRouter.post('/:projectId/environment/start', startEnvironment)
+projectRouter.post('/:projectId/environment/stop', stopEnvironment)
 projectRouter.delete('/:projectId/environment', deleteEnvironment)
 projectRouter.post('/:projectId/share', shareProject)
 projectRouter.delete('/:projectId/share', revokeShareProject)
