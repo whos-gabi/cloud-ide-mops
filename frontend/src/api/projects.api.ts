@@ -40,4 +40,9 @@ export const projectsApi = {
     apiRequest<{ project: Omit<Project, 'shareToken' | 'status'> }>(
       `/shared/${encodeURIComponent(token)}`,
     ),
+
+  copyShared: (token: string) =>
+    apiRequest<{ project: Project }>(`/shared/${encodeURIComponent(token)}/copy`, {
+      method: 'POST',
+    }),
 }

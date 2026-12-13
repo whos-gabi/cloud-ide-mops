@@ -1,5 +1,5 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { filesApi } from '../api/files.api'
 import { projectsApi } from '../api/projects.api'
@@ -33,6 +33,10 @@ interface SharedOpenFile {
   error: string | null
 }
 
+interface SharedLocationState {
+  autoCopy?: boolean
+}
+
 const dateTimeFormat = new Intl.DateTimeFormat('en-GB', {
   dateStyle: 'medium',
   timeStyle: 'short',
@@ -50,6 +54,8 @@ export function SharedProjectPage() {
 
 function SharedProjectWorkspace({ token }: { token: string }) {
   const navigate = useNavigate()
+  const location = useLocation()
+  const locationState = (location.state as SharedLocationState | null) ?? null
   const { user, logout } = useAuth()
   const [state, setState] = useState<SharedProjectState>({ status: 'loading' })
   const [reloadKey, setReloadKey] = useState(0)
@@ -59,6 +65,9 @@ function SharedProjectWorkspace({ token }: { token: string }) {
   const [openFiles, setOpenFiles] = useState<SharedOpenFile[]>([])
   const [activePath, setActivePath] = useState<string | null>(null)
   const [cursor, setCursor] = useState<CursorPosition | null>(null)
+  const [copying, setCopying] = useState(false)
+  const [copyError, setCopyError] = useState<string | null>(null)
+  const autoCopyTriggered = useRef(false)
 
   const loadFileContent = useCallback(
     async (filePath: string) => {
@@ -148,6 +157,7 @@ function SharedProjectWorkspace({ token }: { token: string }) {
     setOpenFiles([])
     setActivePath(null)
     setSelected(null)
+    setCopyError(null)
 
     projectsApi.getShared(token).then(
       ({ project }) => {
@@ -171,6 +181,29 @@ function SharedProjectWorkspace({ token }: { token: string }) {
     }
   }, [token, reloadKey])
 
+  const performCopy = useCallback(async () => {
+    if (!token || copying) return
+    setCopyError(null)
+    setCopying(true)
+    try {
+      const { project: copied } = await projectsApi.copyShared(token)
+      navigate(`/projects/${copied.id}`)
+    } catch (err: unknown) {
+      setCopyError(
+        err instanceof ApiError ? err.message : 'Could not save a copy of this project.',
+      )
+    } finally {
+      setCopying(false)
+    }
+  }, [copying, navigate, token])
+
+  useEffect(() => {
+    if (state.status === 'ready' && user && locationState?.autoCopy && !autoCopyTriggered.current) {
+      autoCopyTriggered.current = true
+      void performCopy()
+    }
+  }, [locationState?.autoCopy, performCopy, state.status, user])
+
   const handleLogout = async () => {
     setLoggingOut(true)
     try {
@@ -182,10 +215,10 @@ function SharedProjectWorkspace({ token }: { token: string }) {
 
   const handleSaveCopyClick = () => {
     if (!user) {
-      navigate('/login')
+      navigate('/login', { state: { from: location, autoCopy: true } })
       return
     }
-    // US22 hook: authenticated flow will clone/copy this shared project into user's projects.
+    void performCopy()
   }
 
   if (state.status === 'loading') {
@@ -263,9 +296,39 @@ function SharedProjectWorkspace({ token }: { token: string }) {
         <button
           type="button"
           className="btn-secondary"
+          disabled={copying}
           onClick={handleSaveCopyClick}
+          title={copying ? 'Saving copy…' : 'Save a copy'}
+          aria-label={copying ? 'Saving copy…' : 'Save a copy'}
+          style={{
+            width: '26px',
+            height: '26px',
+            minWidth: '26px',
+            padding: 0,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+          }}
         >
-          Save a copy
+          {copying ? (
+            <span className="spinner" aria-hidden="true" />
+          ) : (
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
+          )}
         </button>
         {user && (
           <AccountMenu
@@ -275,6 +338,15 @@ function SharedProjectWorkspace({ token }: { token: string }) {
           />
         )}
       </header>
+
+      {copyError && (
+        <div className="alert err alert-row" role="alert">
+          <span>{copyError}</span>
+          <button type="button" className="alert-action" onClick={() => setCopyError(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <div className="ide-body">
         <nav className="activity-bar" aria-label="Views">

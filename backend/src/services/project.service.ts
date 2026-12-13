@@ -170,6 +170,91 @@ export class ProjectService {
     }
     return project
   }
+
+
+  // US22 / RF12. Clones a shared project (DB row + new workspace + recursive files)
+  // into the authenticated user's account without mutating the source project.
+  async copySharedProject(userId: string, shareToken: string): Promise<Project> {
+    const source = await this.getByShareToken(shareToken)
+    await environmentService.ensureRunning(source)
+
+    const copyName = await this.pickCopyName(userId, source.name)
+    const project = await this.reserve({
+      userId,
+      name: copyName,
+      language: source.language,
+      workspaceId: `ws-${randomUUID()}`,
+    })
+
+    try {
+      await workspaceManager.createWorkspace(project.workspaceId, project.userId)
+      await this.waitForWorkspaceReady(project.workspaceId)
+      await this.copyDirectoryContents(source.workspaceId, project.workspaceId, '')
+      return project
+    } catch (err) {
+      console.error(`project ${project.id}: copy from ${source.id} failed:`, err)
+      await workspaceManager.deleteWorkspace(project.workspaceId).catch((cleanupErr: unknown) => {
+        console.error(`project ${project.id}: workspace ${project.workspaceId} left behind:`, cleanupErr)
+      })
+      await projectRepository.delete(project.id).catch((cleanupErr: unknown) => {
+        console.error(`project ${project.id}: row left behind:`, cleanupErr)
+      })
+      throw new HttpError(
+        503,
+        'WORKSPACE_UNAVAILABLE',
+        'Could not copy the project’s environment. Try again.',
+      )
+    }
+  }
+
+  private async pickCopyName(userId: string, baseName: string): Promise<string> {
+    const existing = await projectRepository.findByUser(userId)
+    const taken = new Set(existing.map((p) => p.name.toLowerCase()))
+
+    const firstCandidate = `${baseName} (Copy)`
+    if (!taken.has(firstCandidate.toLowerCase())) return firstCandidate
+
+    let index = 2
+    for (;;) {
+      const candidate = `${baseName} (Copy ${index})`
+      if (!taken.has(candidate.toLowerCase())) return candidate
+      index += 1
+    }
+  }
+
+  private async waitForWorkspaceReady(workspaceId: string): Promise<void> {
+    const { readyTimeoutMs, retryIntervalMs } = config.workspaceManager
+    const deadline = Date.now() + readyTimeoutMs
+
+    for (;;) {
+      try {
+        await workspaceManager.listDirectory(workspaceId, '')
+        return
+      } catch (err) {
+        if (!(err instanceof WorkspaceManagerError)) throw err
+        if (err.status !== 503 || Date.now() + retryIntervalMs > deadline) throw err
+      }
+      await sleep(retryIntervalMs)
+    }
+  }
+
+  private async copyDirectoryContents(
+    sourceWorkspaceId: string,
+    targetWorkspaceId: string,
+    dirPath: string,
+  ): Promise<void> {
+    const listing = await workspaceManager.listDirectory(sourceWorkspaceId, dirPath)
+    for (const child of listing.children ?? []) {
+      const childPath = dirPath ? `${dirPath}/${child.name}` : child.name
+      if (child.type === 'directory') {
+        await workspaceManager.createDirectory(targetWorkspaceId, childPath)
+        await this.copyDirectoryContents(sourceWorkspaceId, targetWorkspaceId, childPath)
+      } else if (child.type === 'file') {
+        const bytes = await workspaceManager.readFile(sourceWorkspaceId, childPath)
+        await workspaceManager.createFile(targetWorkspaceId, childPath, bytes)
+      }
+    }
+  }
 }
 
 export const projectService = new ProjectService()

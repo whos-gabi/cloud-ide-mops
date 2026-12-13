@@ -14,7 +14,7 @@ export class WorkspaceManagerError extends Error {
 interface RequestOptions {
   query?: Record<string, string>
   json?: unknown
-  body?: string
+  body?: string | Uint8Array
 }
 
 // Returns the response body. Reads config on every call, so tests can point it elsewhere.
@@ -36,7 +36,7 @@ async function requestBytes(method: string, path: string, { query, json, body }:
         Authorization: `Bearer ${token}`,
         ...(json !== undefined && { 'Content-Type': 'application/json' }),
       },
-      body: json !== undefined ? JSON.stringify(json) : body,
+      body: json !== undefined ? JSON.stringify(json) : (body as BodyInit | undefined),
       signal: AbortSignal.timeout(requestTimeoutMs),
     })
   } catch (err) {
@@ -106,7 +106,7 @@ export const workspaceManager = {
   // calls fail with 409 if the path exists, 404 if it (or its directory)
   // doesn't, 400 if it's the wrong kind or not valid, and 503 while the
   // workspace isn't running.
-  async createFile(workspaceId: string, path: string, content: string): Promise<void> {
+  async createFile(workspaceId: string, path: string, content: string | Uint8Array): Promise<void> {
     await request('POST', `${workspacePath(workspaceId)}/files`, { query: { path }, body: content })
   },
 
@@ -116,7 +116,7 @@ export const workspaceManager = {
   },
 
   // Replaces the content of a file (creates it if it's missing).
-  async updateFile(workspaceId: string, path: string, content: string): Promise<void> {
+  async updateFile(workspaceId: string, path: string, content: string | Uint8Array): Promise<void> {
     await request('PUT', `${workspacePath(workspaceId)}/files`, { query: { path }, body: content })
   },
 

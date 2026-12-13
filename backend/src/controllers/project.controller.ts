@@ -63,3 +63,10 @@ export async function getSharedProject(req: Request, res: Response): Promise<voi
     },
   })
 }
+
+
+// POST /api/shared/:token/copy (requires authentication)
+export async function copySharedProject(req: Request, res: Response): Promise<void> {
+  const project = await projectService.copySharedProject(req.user!.id, String(req.params.token))
+  res.status(201).json({ project: toProjectView(project) })
+}
