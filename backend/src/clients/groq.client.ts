@@ -30,6 +30,9 @@ export async function* streamCodeCompletion({
     ],
     temperature: 0.2,
     max_completion_tokens: 512,
+    // gpt-oss models reason before answering; keep that short so the 512 tokens
+    // are left for the code itself.
+    ...(model.startsWith('openai/gpt-oss') && { reasoning_effort: 'low' as const }),
     stream: true,
   })
 
