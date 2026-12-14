@@ -4,7 +4,7 @@
 // bash, in a temporary folder standing for /workspace.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, describe, it } from 'node:test'
@@ -73,5 +73,56 @@ describe('Run command', () => {
   it('handles file names with spaces and quotes', () => {
     const { stdout } = run('python', "it's a test.py", 'print("quoted")\n')
     assert.deepEqual(linesWith(stdout, 'quoted'), ['quoted'])
+  })
+
+  it('runs a file by its extension, not the project language', () => {
+    const { stdout } = run('python', 'main.js', 's = "helloo";\nconsole.log(s);\n')
+    assert.deepEqual(linesWith(stdout, 'helloo'), ['helloo'])
+    assert.match(stdout, /Program exited with code 0/)
+  })
+
+  it('says clearly when the runtime is not installed', () => {
+    writeFileSync(join(workspace, 'x.js'), 'console.log(1)\n')
+    // A PATH that has bash but no node.
+    const bin = mkdtempSync(join(tmpdir(), 'cloud-ide-bin-'))
+    symlinkSync(spawnSync('/bin/sh', ['-c', 'command -v bash'], { encoding: 'utf8' }).stdout.trim(), join(bin, 'bash'))
+    const command = buildRunCommand('python', 'x.js', 1, { root: workspace })
+    const result = spawnSync('/bin/sh', ['-c', command], { encoding: 'utf8', env: { PATH: bin } })
+    rmSync(bin, { recursive: true, force: true })
+    assert.match(result.stdout, /Cannot run JavaScript: "node" is not installed in this environment/)
+    assert.equal(result.status, 127)
+  })
+
+  // Issue #40: every language runs as its own, whatever the project's language.
+  const programs: [string, string, string][] = [
+    ['hello.py', 'print("hi from python")\n', 'hi from python'],
+    ['hello.js', 'console.log("hi from js")\n', 'hi from js'],
+    ['hello.mjs', 'console.log("hi from mjs")\n', 'hi from mjs'],
+    ['hello.ts', 'const who: string = "ts"\nconsole.log(`hi from ${who}`)\n', 'hi from ts'],
+    ['Hello.java', 'class Hello { public static void main(String[] a) { System.out.println("hi from java"); } }\n', 'hi from java'],
+    ['hello.c', '#include <stdio.h>\nint main(void) { puts("hi from c"); return 0; }\n', 'hi from c'],
+    ['hello.cc', '#include <iostream>\nint main() { std::cout << "hi from cc" << std::endl; }\n', 'hi from cc'],
+    ['hello.sh', 'echo "hi from bash"\n', 'hi from bash'],
+  ]
+  for (const projectLanguage of ['python', 'javascript', 'java', 'cpp'] as const) {
+    for (const [name, source, expected] of programs) {
+      it(`runs ${name} in a ${projectLanguage} project`, () => {
+        const { stdout } = run(projectLanguage, name, source)
+        assert.deepEqual(linesWith(stdout, expected), [expected])
+        assert.match(stdout, /Program exited with code 0/)
+      })
+    }
+  }
+
+  it('runs a file without an extension as the project language', () => {
+    const { stdout } = run('python', 'script', 'print("no extension")\n')
+    assert.deepEqual(linesWith(stdout, 'no extension'), ['no extension'])
+  })
+
+  it('says a file that is not a program cannot be run', () => {
+    const { stdout } = run('python', 'README.md', '# hi\n')
+    assert.match(stdout, /README\.md is not a program that can be run/)
+    assert.match(stdout, /Run supports: .*\.py .*\.js .*\.ts .*\.java .*\.c .*\.cpp .*\.sh/)
+    assert.doesNotMatch(stdout, /Program exited/)
   })
 })

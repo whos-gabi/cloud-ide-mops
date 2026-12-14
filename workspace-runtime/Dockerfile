@@ -17,6 +17,9 @@ RUN apt-get update \
         openjdk-21-jdk-headless \
     && rm -rf /var/lib/apt/lists/*
 
+# The Run button executes TypeScript (.ts, .tsx) files with tsx.
+RUN npm install -g tsx@4 && npm cache clean --force
+
 WORKDIR /workspace
 
 CMD ["sleep", "infinity"]
