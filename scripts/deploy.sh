@@ -70,8 +70,33 @@ else
     --from-literal=token="$(openssl rand -hex 32)"
 fi
 
+echo "==> Groq API key (Ctrl+I autocomplete)"
+# Comes from the GROQ_API_KEY secret in GitHub Actions. Without it the secret is
+# left as it is (optional in k8s/backend.yaml) and autocomplete answers
+# "Groq is not configured.". Never echo the key.
+GROQ_CHANGED=""
+if [ -n "${GROQ_API_KEY:-}" ]; then
+  want="$(printf '%s' "$GROQ_API_KEY" | openssl base64 -A)"
+  have="$(kubectl -n "$NAMESPACE" get secret groq-api-key \
+    -o jsonpath='{.data.api-key}' 2>/dev/null || true)"
+  if [ "$want" = "$have" ]; then
+    echo "secret groq-api-key is up to date"
+  else
+    printf '%s' "$GROQ_API_KEY" | kubectl -n "$NAMESPACE" create secret generic groq-api-key \
+      --from-file=api-key=/dev/stdin --dry-run=client -o yaml | kubectl apply -f -
+    GROQ_CHANGED=1
+  fi
+  unset want have
+else
+  echo "GROQ_API_KEY not set; leaving secret groq-api-key unchanged"
+fi
+
 echo "==> Applying manifests"
 kubectl apply -k "$manifests"
+# Env vars are read at pod start, so a new key needs a restart.
+if [ -n "$GROQ_CHANGED" ]; then
+  kubectl -n "$NAMESPACE" rollout restart deployment/backend
+fi
 
 echo "==> Waiting for rollout"
 kubectl -n "$NAMESPACE" rollout status statefulset/postgres --timeout=180s

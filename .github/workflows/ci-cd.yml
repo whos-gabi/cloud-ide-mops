@@ -204,7 +204,8 @@ jobs:
 
       - name: Run the deploy script
         run: |
-          /usr/bin/env -i HOME="$HOME" KUBECONFIG="$KUBECONFIG" \
+          # A dummy key, so the groq-api-key path of deploy.sh runs here too.
+          /usr/bin/env -i HOME="$HOME" KUBECONFIG="$KUBECONFIG" GROQ_API_KEY=rehearsal-dummy-key \
             PATH="$RUNNER_TEMP/server-bin" ./scripts/deploy.sh "$GITHUB_SHA"
 
       - name: Smoke test through the ingress
@@ -348,6 +349,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: ./scripts/deploy.sh "${{ github.sha }}"
+        env:
+          # Repository (or production environment) secret; empty if not set.
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       - name: Smoke test
         run: |
           for _ in $(seq 1 12); do
