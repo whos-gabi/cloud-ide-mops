@@ -96,6 +96,9 @@ function SharedProjectWorkspace({ token }: { token: string }) {
     [token],
   )
 
+  // Stable, so the tree doesn't reload (and drop folders still loading) on every render.
+  const listSharedEntries = useCallback((path: string) => filesApi.sharedList(token, path), [token])
+
   const openSharedFile = useCallback(
     (filePath: string, name: string) => {
       setActivePath(filePath)
@@ -227,7 +230,7 @@ function SharedProjectWorkspace({ token }: { token: string }) {
         <main className="card">
           <div className="loading-state" role="status">
             <span className="spinner" aria-hidden="true" />
-            Starting environment and loading shared project…
+            Loading shared project…
           </div>
         </main>
       </div>
@@ -293,60 +296,24 @@ function SharedProjectWorkspace({ token }: { token: string }) {
           <span className="ide-title-project">{project.name}</span>
           <span className="ide-title-app"> — Read-only shared view</span>
         </h1>
-        <button
-          type="button"
-          className="btn-secondary"
-          disabled={copying}
-          onClick={handleSaveCopyClick}
-          title={copying ? 'Saving copy…' : 'Save a copy'}
-          aria-label={copying ? 'Saving copy…' : 'Save a copy'}
-          style={{
-            width: '26px',
-            height: '26px',
-            minWidth: '26px',
-            padding: 0,
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
-          }}
-        >
-          {copying ? (
-            <span className="spinner" aria-hidden="true" />
-          ) : (
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-            </svg>
-          )}
-        </button>
-        {user && (
-          <AccountMenu
-            email={user.email}
-            busy={loggingOut}
-            onLogout={() => void handleLogout()}
-          />
-        )}
-      </header>
-
-      {copyError && (
-        <div className="alert err alert-row" role="alert">
-          <span>{copyError}</span>
-          <button type="button" className="alert-action" onClick={() => setCopyError(null)}>
-            Dismiss
+        <div className="ide-titlebar-actions">
+          <button
+            type="button"
+            className="titlebar-button"
+            disabled={copying}
+            onClick={handleSaveCopyClick}
+          >
+            {copying ? 'Saving a copy…' : 'Save a copy'}
           </button>
+          {user && (
+            <AccountMenu
+              email={user.email}
+              busy={loggingOut}
+              onLogout={() => void handleLogout()}
+            />
+          )}
         </div>
-      )}
+      </header>
 
       <div className="ide-body">
         <nav className="activity-bar" aria-label="Views">
@@ -374,7 +341,7 @@ function SharedProjectWorkspace({ token }: { token: string }) {
             onMoved={() => {}}
             refreshSignal={0}
             readOnly
-            listEntries={(path) => filesApi.sharedList(token, path)}
+            listEntries={listSharedEntries}
           />
         </aside>
 
@@ -504,6 +471,11 @@ function SharedProjectWorkspace({ token }: { token: string }) {
 
       <footer className="ide-statusbar">
         <span className="statusbar-item">Read-only</span>
+        {copyError && (
+          <span className="statusbar-item is-error" role="alert">
+            {copyError}
+          </span>
+        )}
         <span className="statusbar-spacer" />
         {activeReady && cursor && (
           <span className="statusbar-item">

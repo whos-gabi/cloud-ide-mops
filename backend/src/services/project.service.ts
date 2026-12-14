@@ -171,12 +171,21 @@ export class ProjectService {
     return project
   }
 
+  // US21. Visitors see the project only while its environment runs; opening the
+  // link never starts it, since the owner may have stopped or deleted it.
+  async getShared(shareToken: string): Promise<Project> {
+    const project = await this.getByShareToken(shareToken)
+    if ((await environmentService.status(project)) !== 'running') {
+      throw new HttpError(503, 'PROJECT_UNAVAILABLE', 'This project isn’t available right now. Try again later.')
+    }
+    return project
+  }
+
 
   // US22 / RF12. Clones a shared project (DB row + new workspace + recursive files)
   // into the authenticated user's account without mutating the source project.
   async copySharedProject(userId: string, shareToken: string): Promise<Project> {
-    const source = await this.getByShareToken(shareToken)
-    await environmentService.ensureRunning(source)
+    const source = await this.getShared(shareToken)
 
     const copyName = await this.pickCopyName(userId, source.name)
     const project = await this.reserve({

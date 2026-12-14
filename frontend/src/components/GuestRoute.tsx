@@ -1,8 +1,9 @@
-import { Navigate, Outlet } from 'react-router-dom'
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
 export function GuestRoute() {
   const { user, isLoading } = useAuth()
+  const from = (useLocation().state as { from?: { pathname: string } } | null)?.from
 
   if (isLoading) {
     return (
@@ -14,5 +15,6 @@ export function GuestRoute() {
     )
   }
 
-  return user ? <Navigate to="/dashboard" replace /> : <Outlet />
+  // Back to the page that sent the user to log in, if any.
+  return user ? <Navigate to={from?.pathname || '/dashboard'} replace /> : <Outlet />
 }
