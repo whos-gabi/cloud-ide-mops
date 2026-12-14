@@ -28,8 +28,8 @@ Legendă stare: ✅ gata și verificat pe site · 🟡 parțial (vezi nota) · �
 | RF9, RNF3 | US18 · Izolarea mediilor | verificare proprietar în `project.service.ts`; `k8s/workspace-network-policy.yaml` (ingress + egress); limite în `resources.go` | `files.test.ts` (404 pe proiectul altuia), `resources_test.go`, pasul „Workspace network isolation” din deploy-rehearsal | 🟡 de verificat pe VPS (IP-ul public al nodului) |
 | RF10 | US19 · Generare link | `project.service.ts` (share), migrarea `AddProjectShareToken` | `projects.share.test.ts` (10) | ✅ (în Testing) |
 | RF10 | US20 · Revocare link | `project.service.ts` (revoke); `admin.service.ts` | `projects.share.test.ts`, `admin.test.ts` | ✅ (în Testing) |
-| RF11 | US21 · Vizualizare proiect partajat | `pages/SharedProjectPage.tsx`, `GET /api/shared/:token` | `projects.share.test.ts` | ⏳ arată doar numele și limbajul |
-| RF12 | US22 · Copiere proiect partajat | – | – | ⏳ neînceput |
+| RF11 | US21 · Vizualizare proiect partajat | `pages/SharedProjectPage.tsx` (arbore + editor read-only), `GET /api/shared/:token` | `projects.share.test.ts` | ✅ |
+| RF12 | US22 · Copiere proiect partajat | `project.service.ts` (copy), `POST /api/shared/:token/copy`; buton „Save a copy” în `SharedProjectPage.tsx` | – (fără teste automate, verificat manual) | ✅ |
 | RNF3 | Admin Panel | `services/admin.service.ts`, `middleware/require-admin.ts`; `pages/AdminUsersPage.tsx`, `AdminUserPage.tsx` | `admin.test.ts` (31), `user-agent.test.ts` | ✅ |
 
 „De verificat pe site”: codul și testele sunt gata, iar criteriile de acceptare se bifează pe ide.filegrid.cc.cd după deploy, înainte de Done (DoD).
