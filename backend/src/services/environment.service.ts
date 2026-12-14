@@ -1,6 +1,4 @@
-import { setTimeout as sleep } from 'node:timers/promises'
 import { WorkspaceManagerError, workspaceManager, type WorkspaceStatus } from '../clients/workspace-manager.client.js'
-import { config } from '../config/config.js'
 import { HttpError } from '../errors/http-error.js'
 import type { Project } from '../models/project.model.js'
 
@@ -46,35 +44,6 @@ export class EnvironmentService {
       return await workspaceManager.getStatus(project.workspaceId)
     } catch (err) {
       throw toHttpError(err)
-    }
-  }
-
-  // US21 (RF11): ensures the project's workspace is running and its file agent
-  // responds before a visitor reads the shared file tree or file contents.
-  async ensureRunning(project: Project): Promise<void> {
-    try {
-      const currentStatus = await workspaceManager.getStatus(project.workspaceId)
-      if (currentStatus !== 'running') {
-        await workspaceManager.startWorkspace(project.workspaceId)
-      }
-    } catch (err) {
-      throw toHttpError(err)
-    }
-
-    const { readyTimeoutMs, retryIntervalMs } = config.workspaceManager
-    const deadline = Date.now() + readyTimeoutMs
-
-    for (;;) {
-      try {
-        await workspaceManager.listDirectory(project.workspaceId, '')
-        return
-      } catch (err) {
-        if (!(err instanceof WorkspaceManagerError)) throw err
-        if (err.status !== 503 || Date.now() + retryIntervalMs > deadline) {
-          throw toHttpError(err)
-        }
-      }
-      await sleep(retryIntervalMs)
     }
   }
 

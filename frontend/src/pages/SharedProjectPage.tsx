@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { filesApi } from '../api/files.api'
 import { projectsApi } from '../api/projects.api'
@@ -50,6 +50,7 @@ export function SharedProjectPage() {
 
 function SharedProjectWorkspace({ token }: { token: string }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const { user, logout } = useAuth()
   const [state, setState] = useState<SharedProjectState>({ status: 'loading' })
   const [reloadKey, setReloadKey] = useState(0)
@@ -59,6 +60,8 @@ function SharedProjectWorkspace({ token }: { token: string }) {
   const [openFiles, setOpenFiles] = useState<SharedOpenFile[]>([])
   const [activePath, setActivePath] = useState<string | null>(null)
   const [cursor, setCursor] = useState<CursorPosition | null>(null)
+  const [copying, setCopying] = useState(false)
+  const [copyError, setCopyError] = useState<string | null>(null)
 
   const loadFileContent = useCallback(
     async (filePath: string) => {
@@ -86,6 +89,9 @@ function SharedProjectWorkspace({ token }: { token: string }) {
     },
     [token],
   )
+
+  // Stable, so the tree doesn't reload (and drop folders still loading) on every render.
+  const listSharedEntries = useCallback((path: string) => filesApi.sharedList(token, path), [token])
 
   const openSharedFile = useCallback(
     (filePath: string, name: string) => {
@@ -180,12 +186,21 @@ function SharedProjectWorkspace({ token }: { token: string }) {
     }
   }
 
-  const handleSaveCopyClick = () => {
+  // US22. The copy opens as the user's own project once it has all the files.
+  const handleSaveCopyClick = async () => {
     if (!user) {
-      navigate('/login')
+      navigate('/login', { state: { from: location } })
       return
     }
-    // US22 hook: authenticated flow will clone/copy this shared project into user's projects.
+    setCopying(true)
+    setCopyError(null)
+    try {
+      const { project: copy } = await projectsApi.copyShared(token)
+      navigate(`/projects/${copy.id}`)
+    } catch (err) {
+      setCopyError(err instanceof ApiError ? err.message : 'Could not save a copy. Try again.')
+      setCopying(false)
+    }
   }
 
   if (state.status === 'loading') {
@@ -194,7 +209,7 @@ function SharedProjectWorkspace({ token }: { token: string }) {
         <main className="card">
           <div className="loading-state" role="status">
             <span className="spinner" aria-hidden="true" />
-            Starting environment and loading shared project…
+            Loading shared project…
           </div>
         </main>
       </div>
@@ -260,20 +275,23 @@ function SharedProjectWorkspace({ token }: { token: string }) {
           <span className="ide-title-project">{project.name}</span>
           <span className="ide-title-app"> — Read-only shared view</span>
         </h1>
-        <button
-          type="button"
-          className="btn-secondary"
-          onClick={handleSaveCopyClick}
-        >
-          Save a copy
-        </button>
-        {user && (
-          <AccountMenu
-            email={user.email}
-            busy={loggingOut}
-            onLogout={() => void handleLogout()}
-          />
-        )}
+        <div className="ide-titlebar-actions">
+          <button
+            type="button"
+            className="titlebar-button"
+            disabled={copying}
+            onClick={() => void handleSaveCopyClick()}
+          >
+            {copying ? 'Saving a copy…' : 'Save a copy'}
+          </button>
+          {user && (
+            <AccountMenu
+              email={user.email}
+              busy={loggingOut}
+              onLogout={() => void handleLogout()}
+            />
+          )}
+        </div>
       </header>
 
       <div className="ide-body">
@@ -302,7 +320,7 @@ function SharedProjectWorkspace({ token }: { token: string }) {
             onMoved={() => {}}
             refreshSignal={0}
             readOnly
-            listEntries={(path) => filesApi.sharedList(token, path)}
+            listEntries={listSharedEntries}
           />
         </aside>
 
@@ -432,6 +450,11 @@ function SharedProjectWorkspace({ token }: { token: string }) {
 
       <footer className="ide-statusbar">
         <span className="statusbar-item">Read-only</span>
+        {copyError && (
+          <span className="statusbar-item is-error" role="alert">
+            {copyError}
+          </span>
+        )}
         <span className="statusbar-spacer" />
         {activeReady && cursor && (
           <span className="statusbar-item">

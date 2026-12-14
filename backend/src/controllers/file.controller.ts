@@ -1,5 +1,4 @@
 import type { ErrorRequestHandler, Request, Response } from 'express'
-import { environmentService } from '../services/environment.service.js'
 import { fileService } from '../services/file.service.js'
 import { projectService } from '../services/project.service.js'
 import { HttpError } from '../errors/http-error.js'
@@ -17,18 +16,6 @@ const ownedProject = (req: Request) => projectService.getOwned(req.user!.id, Str
 
 // Public routes under /api/shared/:token (US21 / RF11).
 const sharedProject = (req: Request) => projectService.getByShareToken(String(req.params.token))
-
-async function withRunningWorkspace<T>(project: Awaited<ReturnType<typeof sharedProject>>, fn: () => Promise<T>): Promise<T> {
-  try {
-    return await fn()
-  } catch (err) {
-    if (err instanceof HttpError && err.code === 'WORKSPACE_UNAVAILABLE') {
-      await environmentService.ensureRunning(project)
-      return fn()
-    }
-    throw err
-  }
-}
 
 // GET /api/projects/:projectId/files?path=
 export async function listFiles(req: Request, res: Response): Promise<void> {
@@ -71,16 +58,14 @@ export async function readFileContent(req: Request, res: Response): Promise<void
 export async function listSharedFiles(req: Request, res: Response): Promise<void> {
   const project = await sharedProject(req)
   const { path } = validate(listFilesQuerySchema, req.query)
-  const entries = await withRunningWorkspace(project, () => fileService.list(project, path))
-  res.json({ path, entries })
+  res.json({ path, entries: await fileService.list(project, path) })
 }
 
 // GET /api/shared/:token/files/content?path=. US21: read-only file content for visitors.
 export async function readSharedFileContent(req: Request, res: Response): Promise<void> {
   const project = await sharedProject(req)
   const { path } = validate(fileContentQuerySchema, req.query)
-  const content = await withRunningWorkspace(project, () => fileService.read(project, path))
-  res.json({ path, content })
+  res.json({ path, content: await fileService.read(project, path) })
 }
 
 // PUT /api/projects/:projectId/files/content?path=, with the new content as
