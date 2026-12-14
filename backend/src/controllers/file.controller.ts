@@ -14,6 +14,9 @@ import { validate } from '../validators/validate.js'
 // Every route here is under /api/projects/:projectId, behind requireAuth.
 const ownedProject = (req: Request) => projectService.getOwned(req.user!.id, String(req.params.projectId))
 
+// Public routes under /api/shared/:token (US21 / RF11).
+const sharedProject = (req: Request) => projectService.getByShareToken(String(req.params.token))
+
 // GET /api/projects/:projectId/files?path=
 export async function listFiles(req: Request, res: Response): Promise<void> {
   const project = await ownedProject(req)
@@ -47,6 +50,20 @@ export async function deleteEntry(req: Request, res: Response): Promise<void> {
 // GET /api/projects/:projectId/files/content?path=. US07: the editor opens a file.
 export async function readFileContent(req: Request, res: Response): Promise<void> {
   const project = await ownedProject(req)
+  const { path } = validate(fileContentQuerySchema, req.query)
+  res.json({ path, content: await fileService.read(project, path) })
+}
+
+// GET /api/shared/:token/files?path=. US21: read-only file tree for visitors.
+export async function listSharedFiles(req: Request, res: Response): Promise<void> {
+  const project = await sharedProject(req)
+  const { path } = validate(listFilesQuerySchema, req.query)
+  res.json({ path, entries: await fileService.list(project, path) })
+}
+
+// GET /api/shared/:token/files/content?path=. US21: read-only file content for visitors.
+export async function readSharedFileContent(req: Request, res: Response): Promise<void> {
+  const project = await sharedProject(req)
   const { path } = validate(fileContentQuerySchema, req.query)
   res.json({ path, content: await fileService.read(project, path) })
 }

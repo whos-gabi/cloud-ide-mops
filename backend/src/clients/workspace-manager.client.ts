@@ -14,7 +14,7 @@ export class WorkspaceManagerError extends Error {
 interface RequestOptions {
   query?: Record<string, string>
   json?: unknown
-  body?: string
+  body?: string | Uint8Array<ArrayBuffer>
 }
 
 // Returns the response body. Reads config on every call, so tests can point it elsewhere.
@@ -116,7 +116,7 @@ export const workspaceManager = {
   },
 
   // Replaces the content of a file (creates it if it's missing).
-  async updateFile(workspaceId: string, path: string, content: string): Promise<void> {
+  async updateFile(workspaceId: string, path: string, content: string | Uint8Array<ArrayBuffer>): Promise<void> {
     await request('PUT', `${workspacePath(workspaceId)}/files`, { query: { path }, body: content })
   },
 

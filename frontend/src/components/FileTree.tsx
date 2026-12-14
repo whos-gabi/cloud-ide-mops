@@ -58,6 +58,10 @@ interface FileTreeProps {
   // Bumped when files may have changed outside the explorer (e.g. a command in
   // the terminal, issue #32): every shown folder is loaded again.
   refreshSignal?: number
+  // US21 (RF11): read-only visitor view disables create, rename, move, and delete.
+  readOnly?: boolean
+  // Optional custom directory loader (e.g. public shared token endpoint).
+  listEntries?: (path: string) => Promise<{ path: string; entries: FileEntry[] }>
 }
 
 const NETWORK_ERROR = 'Could not reach the server.'
@@ -101,6 +105,8 @@ export function FileTree({
   onDeleted,
   onMoved,
   refreshSignal = 0,
+  readOnly = false,
+  listEntries,
 }: FileTreeProps) {
   const [dirs, setDirs] = useState<Record<string, DirectoryState>>({
     [ROOT_PATH]: { status: 'loading', entries: [] },
@@ -145,8 +151,9 @@ export function FileTree({
       const requestId = ++requestCounter.current
       latestRequest.current.set(path, requestId)
       const isLatest = () => latestRequest.current.get(path) === requestId
+      const request = listEntries ? listEntries(path) : filesApi.list(projectId, path)
 
-      filesApi.list(projectId, path).then(
+      request.then(
         ({ entries }) => {
           if (!isLatest()) return
           setDirs((prev) => ({ ...prev, [path]: { status: 'ready', entries } }))
@@ -160,7 +167,7 @@ export function FileTree({
         },
       )
     },
-    [projectId],
+    [listEntries, projectId],
   )
 
   // Un director deja încărcat rămâne vizibil cât timp îl reîncărcăm.
@@ -257,6 +264,7 @@ export function FileTree({
   // ---------- Creare ----------
 
   const startCreate = (type: FileEntryType, parent = targetDirectory(selected)) => {
+    if (readOnly) return
     returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setDraft({ parent, type })
     setDraftName('')
@@ -284,7 +292,7 @@ export function FileTree({
   }
 
   const submitDraft = async () => {
-    if (!draft || creating) return
+    if (!draft || creating || readOnly) return
     const name = draftName.trim()
     if (!name) {
       setDraftError('Enter a name.')
@@ -340,6 +348,7 @@ export function FileTree({
   // ---------- Ștergere ----------
 
   const requestDelete = (entry: FileEntry) => {
+    if (readOnly) return
     returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setDeleteError(null)
     setPendingDelete(entry)
@@ -381,7 +390,7 @@ export function FileTree({
 
   const confirmDelete = async () => {
     const entry = pendingDelete
-    if (!entry || deleting) return
+    if (!entry || deleting || readOnly) return
     setDeleting(true)
     setDeleteError(null)
     try {
@@ -443,6 +452,7 @@ export function FileTree({
   }
 
   const moveEntry = async (entry: FileEntry, parent: string, name: string): Promise<boolean> => {
+    if (readOnly) return false
     setMoving(true)
     setMoveError(null)
     try {
@@ -460,6 +470,7 @@ export function FileTree({
   }
 
   const startRename = (entry: FileEntry) => {
+    if (readOnly) return
     returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setMoveError(null)
     setRenameError(null)
@@ -474,7 +485,7 @@ export function FileTree({
   }
 
   const submitRename = async () => {
-    if (!renaming || moving) return
+    if (!renaming || moving || readOnly) return
     const name = renameName.trim()
     if (!name) {
       setRenameError('Enter a name.')
@@ -501,6 +512,7 @@ export function FileTree({
 
   // Drag and drop: onto a folder, onto a file (its folder) or the empty space (the root).
   const handleDragStart = (e: DragEvent, entry: FileEntry) => {
+    if (readOnly) return
     dragged.current = entry
     setMoveError(null)
     e.dataTransfer.effectAllowed = 'move'
@@ -508,6 +520,7 @@ export function FileTree({
   }
 
   const handleDragOver = (e: DragEvent, target: FileEntry | null) => {
+    if (readOnly) return
     const item = dragged.current
     const directory = dropDirectory(target)
     if (!item || moving || !canMoveInto(item, directory)) return
@@ -518,6 +531,7 @@ export function FileTree({
   }
 
   const handleDrop = (e: DragEvent, target: FileEntry | null) => {
+    if (readOnly) return
     const item = dragged.current
     const directory = dropDirectory(target)
     setDropTarget(null)
@@ -559,10 +573,17 @@ export function FileTree({
     e.stopPropagation()
     if (entry) onSelect(entry)
     else onSelect(null)
-    setMenu({ x: e.clientX, y: e.clientY, items: menuItems(entry) })
+    const items = menuItems(entry)
+    if (items.length > 0) {
+      setMenu({ x: e.clientX, y: e.clientY, items })
+    }
   }
 
   const menuItems = (entry: FileEntry | null): ContextMenuItem[] => {
+    if (readOnly) {
+      if (!entry) return []
+      return [{ label: 'Copy Path', onSelect: () => void navigator.clipboard?.writeText(entry.path) }]
+    }
     const parent = entry ? (entry.type === 'directory' ? entry.path : parentPath(entry.path)) : ROOT_PATH
     const items: ContextMenuItem[] = [
       { label: 'New File…', onSelect: () => startCreate('file', parent) },
@@ -615,11 +636,13 @@ export function FileTree({
         onSelect(null)
         break
       case 'Delete': {
+        if (readOnly) return
         const entry = findEntry(path)
         if (entry) requestDelete(entry)
         break
       }
       case 'F2': {
+        if (readOnly) return
         const entry = findEntry(path)
         if (entry) startRename(entry)
         break
@@ -642,7 +665,7 @@ export function FileTree({
   // ---------- Randare ----------
 
   const renderDraft = (depth: number) => {
-    if (!draft) return null
+    if (!draft || readOnly) return null
     const kind = draft.type === 'file' ? 'file' : 'folder'
     const where = locationLabel(draft.parent)
 
@@ -698,7 +721,7 @@ export function FileTree({
       isDropTarget ? ' is-drop-target' : ''
     }`
 
-    if (renaming?.path === entry.path) {
+    if (!readOnly && renaming?.path === entry.path) {
       return (
         <li key={entry.path} className="tree-draft">
           <div className="tree-draft-row" style={{ paddingLeft: indent(depth) }}>
@@ -747,7 +770,7 @@ export function FileTree({
           onDrop={(e) => handleDrop(e, entry)}
         >
           <button
-            draggable={!moving}
+            draggable={!readOnly && !moving}
             onDragStart={(e) => handleDragStart(e, entry)}
             onDragEnd={handleDragEnd}
             type="button"
@@ -792,7 +815,7 @@ export function FileTree({
     const dir = dirs[path]
     const entries = dir?.entries ?? []
     const isRoot = path === ROOT_PATH
-    const draftHere = draft?.parent === path
+    const draftHere = !readOnly && draft?.parent === path
     // Mesajele din rădăcină au stil propriu; în directoare se aliniază cu numele copiilor.
     const statusProps = isRoot
       ? { className: 'tree-status is-root' }
@@ -834,26 +857,30 @@ export function FileTree({
           {projectName}
         </h2>
         <div className="explorer-actions">
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={`New file in ${target}`}
-            title="New File…"
-            onClick={() => startCreate('file')}
-            disabled={creating}
-          >
-            <FilePlusIcon />
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={`New folder in ${target}`}
-            title="New Folder…"
-            onClick={() => startCreate('directory')}
-            disabled={creating}
-          >
-            <FolderPlusIcon />
-          </button>
+          {!readOnly && (
+            <>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={`New file in ${target}`}
+                title="New File…"
+                onClick={() => startCreate('file')}
+                disabled={creating}
+              >
+                <FilePlusIcon />
+              </button>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={`New folder in ${target}`}
+                title="New Folder…"
+                onClick={() => startCreate('directory')}
+                disabled={creating}
+              >
+                <FolderPlusIcon />
+              </button>
+            </>
+          )}
           <button type="button" className="icon-button" aria-label="Refresh explorer" title="Refresh Explorer" onClick={refresh}>
             <RefreshIcon />
           </button>
@@ -870,7 +897,7 @@ export function FileTree({
       </div>
 
       {/* Un click pe spațiul gol deselectează, ca ținta să redevină rădăcina. */}
-      {moveError && (
+      {!readOnly && moveError && (
         <div className="tree-status is-error tree-move-error">
           <span role="alert">{moveError}</span>
           <button type="button" className="alert-action" onClick={() => setMoveError(null)}>
@@ -899,7 +926,7 @@ export function FileTree({
 
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
 
-      {pendingDelete && (
+      {!readOnly && pendingDelete && (
         <ConfirmDialog
           title={
             pendingDelete.type === 'directory' ? (

@@ -33,11 +33,12 @@ export class ProjectService {
   // US04. The row is saved first, so the unique index settles two simultaneous
   // requests for the same name; then the project gets its workspace and starter
   // file. If that fails, both are removed again and the name is free.
-  async create(userId: string, { name, language }: CreateProjectInput): Promise<Project> {
+  // With a `source` (US22), the new workspace gets its files instead.
+  async create(userId: string, { name, language }: CreateProjectInput, source?: Project): Promise<Project> {
     const project = await this.reserve({ userId, name, language, workspaceId: `ws-${randomUUID()}` })
 
     try {
-      await this.setUpWorkspace(project)
+      await this.setUpWorkspace(project, source)
     } catch (err) {
       console.error(`project ${project.id}: workspace ${project.workspaceId} could not be set up:`, err)
       await workspaceManager.deleteWorkspace(project.workspaceId).catch((cleanupErr: unknown) => {
@@ -107,7 +108,7 @@ export class ProjectService {
     }
   }
 
-  private async setUpWorkspace(project: Project): Promise<void> {
+  private async setUpWorkspace(project: Project, source?: Project): Promise<void> {
     await workspaceManager.createWorkspace(project.workspaceId, project.userId)
 
     // The file agent answers 503 until the workspace's pod is up, so retry.
@@ -116,7 +117,8 @@ export class ProjectService {
     const starter = STARTER_FILES[project.language]
     for (;;) {
       try {
-        await workspaceManager.createFile(project.workspaceId, starter.path, starter.content)
+        if (source) await this.copyFiles(source.workspaceId, project.workspaceId, '')
+        else await workspaceManager.createFile(project.workspaceId, starter.path, starter.content)
         return
       } catch (err) {
         if (!(err instanceof WorkspaceManagerError)) throw err
@@ -127,6 +129,34 @@ export class ProjectService {
       }
       await sleep(retryIntervalMs)
     }
+  }
+
+  // US22. Everything under `dir` into another workspace. Safe to run again
+  // after a 503: existing folders are kept and files are overwritten.
+  private async copyFiles(from: string, to: string, dir: string): Promise<void> {
+    for (const child of (await workspaceManager.listDirectory(from, dir)).children ?? []) {
+      const path = dir ? `${dir}/${child.name}` : child.name
+      if (child.type === 'directory') {
+        await workspaceManager.createDirectory(to, path).catch((err: unknown) => {
+          if (!(err instanceof WorkspaceManagerError && err.status === 409)) throw err
+        })
+        await this.copyFiles(from, to, path)
+      } else if (child.type === 'file') {
+        const bytes = new Uint8Array(await workspaceManager.readFile(from, path))
+        await workspaceManager.updateFile(to, path, bytes)
+      }
+    }
+  }
+
+  // US22. A copy of a shared project becomes a new project of the user, named
+  // "<name> (copy)" or "(copy 2)", ... The original isn't changed.
+  async copyShared(userId: string, shareToken: string): Promise<Project> {
+    const source = await this.getShared(shareToken)
+    const taken = new Set((await projectRepository.findByUser(userId)).map((p) => p.name.toLowerCase()))
+    const base = source.name.slice(0, 88)
+    let name = `${base} (copy)`
+    for (let i = 2; taken.has(name.toLowerCase()); i++) name = `${base} (copy ${i})`
+    return this.create(userId, { name, language: source.language }, source)
   }
 
   // RF10. Creates the project's share link from a cryptographically random token.
@@ -167,6 +197,16 @@ export class ProjectService {
     const project = await projectRepository.findByShareToken(shareToken)
     if (!project) {
       throw new HttpError(404, 'PROJECT_NOT_FOUND', 'Shared project not found.')
+    }
+    return project
+  }
+
+  // US21. Visitors see the project only while its environment runs; opening the
+  // link never starts it, since the owner may have stopped or deleted it.
+  async getShared(shareToken: string): Promise<Project> {
+    const project = await this.getByShareToken(shareToken)
+    if ((await environmentService.status(project)) !== 'running') {
+      throw new HttpError(503, 'PROJECT_UNAVAILABLE', 'This project isn’t available right now. Try again later.')
     }
     return project
   }

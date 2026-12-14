@@ -50,7 +50,7 @@ export async function revokeShareProject(req: Request, res: Response): Promise<v
 
 // GET /api/shared/:token
 export async function getSharedProject(req: Request, res: Response): Promise<void> {
-  const project = await projectService.getByShareToken(String(req.params.token))
+  const project = await projectService.getShared(String(req.params.token))
   res.json({
     project: {
       id: project.id,
@@ -60,4 +60,10 @@ export async function getSharedProject(req: Request, res: Response): Promise<voi
       updatedAt: project.updatedAt.toISOString(),
     },
   })
+}
+
+// POST /api/shared/:token/copy. US22: answers once the copy has all the files.
+export async function copySharedProject(req: Request, res: Response): Promise<void> {
+  const project = await projectService.copyShared(req.user!.id, String(req.params.token))
+  res.status(201).json({ project: toProjectView(project) })
 }
