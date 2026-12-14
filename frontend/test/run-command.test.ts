@@ -4,7 +4,7 @@
 // bash, in a temporary folder standing for /workspace.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, describe, it } from 'node:test'
@@ -73,5 +73,23 @@ describe('Run command', () => {
   it('handles file names with spaces and quotes', () => {
     const { stdout } = run('python', "it's a test.py", 'print("quoted")\n')
     assert.deepEqual(linesWith(stdout, 'quoted'), ['quoted'])
+  })
+
+  it('runs a file by its extension, not the project language', () => {
+    const { stdout } = run('python', 'main.js', 's = "helloo";\nconsole.log(s);\n')
+    assert.deepEqual(linesWith(stdout, 'helloo'), ['helloo'])
+    assert.match(stdout, /Program exited with code 0/)
+  })
+
+  it('says clearly when the runtime is not installed', () => {
+    writeFileSync(join(workspace, 'x.js'), 'console.log(1)\n')
+    // A PATH that has bash but no node.
+    const bin = mkdtempSync(join(tmpdir(), 'cloud-ide-bin-'))
+    symlinkSync(spawnSync('/bin/sh', ['-c', 'command -v bash'], { encoding: 'utf8' }).stdout.trim(), join(bin, 'bash'))
+    const command = buildRunCommand('python', 'x.js', 1, { root: workspace })
+    const result = spawnSync('/bin/sh', ['-c', command], { encoding: 'utf8', env: { PATH: bin } })
+    rmSync(bin, { recursive: true, force: true })
+    assert.match(result.stdout, /Cannot run JavaScript: "node" is not installed in this environment/)
+    assert.equal(result.status, 127)
   })
 })

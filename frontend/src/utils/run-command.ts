@@ -32,7 +32,51 @@ const PRELUDE = [
   `  else printf '\\n%s%s✖ Program exited with code %s%s\\n' "$red" "$bold" "$code" "$reset"; fi; return $code; }`,
 ]
 
-function languageSteps(language: Project['language'], runId: number): string[] {
+type Language = Project['language']
+
+const EXTENSION_LANGUAGES: Record<string, Language> = {
+  py: 'python',
+  js: 'javascript',
+  mjs: 'javascript',
+  cjs: 'javascript',
+  java: 'java',
+  cpp: 'cpp',
+  cc: 'cpp',
+  cxx: 'cpp',
+  'c++': 'cpp',
+}
+
+const RUNTIMES: Record<Language, string> = {
+  python: 'python3',
+  javascript: 'node',
+  java: 'java',
+  cpp: 'g++',
+}
+
+const LABELS: Record<Language, string> = {
+  python: 'Python',
+  javascript: 'JavaScript',
+  java: 'Java',
+  cpp: 'C++',
+}
+
+// The file's extension decides how it runs (main.js in a Python project runs
+// with node). A file without a known extension runs as the project's language.
+export function languageForFile(path: string, projectLanguage: Language): Language {
+  const name = path.split('/').pop() ?? path
+  const dot = name.lastIndexOf('.')
+  if (dot <= 0) return projectLanguage
+  return EXTENSION_LANGUAGES[name.slice(dot + 1).toLowerCase()] ?? projectLanguage
+}
+
+// If the environment has no runtime for the file, say so instead of failing
+// with a confusing error.
+function runtimeCheck(language: Language): string {
+  const runtime = RUNTIMES[language]
+  return `if ! command -v ${runtime} >/dev/null 2>&1; then printf '%s%s✖ Cannot run %s: "%s" is not installed in this environment.%s\n' "$red" "$bold" ${shellQuote(LABELS[language])} ${shellQuote(runtime)} "$reset"; exit 127; fi`
+}
+
+function languageSteps(language: Language, runId: number): string[] {
   switch (language) {
     case 'python':
       return ['timed python3 "$file"']
@@ -55,17 +99,19 @@ function languageSteps(language: Project['language'], runId: number): string[] {
 // US12: the command the Run button types into a new terminal in the project's
 // environment, for the file open in the editor.
 export function buildRunCommand(
-  language: Project['language'],
+  projectLanguage: Language,
   path: string,
   runId: number,
   { root = '/workspace', timeLimitSeconds = RUN_TIME_LIMIT_SECONDS }: RunCommandOptions = {},
 ) {
   const file = `${root}/${path}`
+  const language = languageForFile(path, projectLanguage)
   const script = [
     ...PRELUDE,
     `limit=${Math.max(1, Math.floor(timeLimitSeconds))}`,
     `file=${shellQuote(file)}`,
     `printf '%s▶ Running %s (time limit: %s s)%s\\n\\n' "$dim" ${shellQuote(path)} "$limit" "$reset"`,
+    runtimeCheck(language),
     ...languageSteps(language, runId),
   ].join('\n')
   return `bash -c ${shellQuote(script)} cloud-ide-run`
