@@ -6,7 +6,8 @@ export class ApiError extends Error {
   fields?: Record<string, string>
 
   constructor(status: number, payload: ApiErrorPayload | null) {
-    super(payload?.message || payload?.error || 'Something went wrong.')
+    // A body that isn't our JSON (e.g. a proxy's HTML error page) still says which status it was.
+    super(payload?.message || payload?.error || `Something went wrong (HTTP ${status}).`)
     this.status = status
     this.code = payload?.code
     this.fields = payload?.fields

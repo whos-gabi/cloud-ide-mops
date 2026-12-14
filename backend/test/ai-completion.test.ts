@@ -73,7 +73,7 @@ describe('code completion', () => {
       () => service.complete(input),
       (error: unknown) =>
         error instanceof HttpError &&
-        error.status === 502 &&
+        error.status === 503 &&
         error.code === 'AI_EMPTY_COMPLETION',
     )
   })

@@ -37,6 +37,8 @@ export class CodeCompletionService {
       throw new HttpError(503, 'AI_NOT_CONFIGURED', 'Groq is not configured.')
     }
 
+    // Provider failures use 503, never 502/504: Cloudflare swaps an origin 502/504
+    // for its own HTML page, and the editor then only shows "Something went wrong.".
     let completion = ''
     try {
       for await (const text of this.stream({
@@ -61,7 +63,7 @@ export class CodeCompletionService {
         error instanceof Error &&
         (error.name === 'AbortError' || error.message === 'This operation was aborted')
       ) {
-        throw new HttpError(504, 'AI_PROVIDER_TIMEOUT', 'Groq timed out. Please try again.')
+        throw new HttpError(503, 'AI_PROVIDER_TIMEOUT', 'Groq timed out. Please try again.')
       }
 
       if (statusCode === 429) {
@@ -72,11 +74,11 @@ export class CodeCompletionService {
         throw new HttpError(503, 'AI_PROVIDER_UNAVAILABLE', `Groq is temporarily unavailable: ${details}`)
       }
 
-      throw new HttpError(502, 'AI_PROVIDER_ERROR', `Groq request failed: ${details}`)
+      throw new HttpError(503, 'AI_PROVIDER_ERROR', `Groq request failed: ${details}`)
     }
 
     if (!completion.trim()) {
-      throw new HttpError(502, 'AI_EMPTY_COMPLETION', 'The AI provider returned an empty completion.')
+      throw new HttpError(503, 'AI_EMPTY_COMPLETION', 'The AI provider returned an empty completion.')
     }
 
     return completion
