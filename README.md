@@ -125,6 +125,8 @@ Completarea de cod se declanșează cu `Ctrl+I` (sau `⌘+I` pe macOS). Backend-
 kubectl -n cloud-ide create secret generic groq-api-key --from-literal="api-key=$env:GROQ_API_KEY" --dry-run=client -o yaml | kubectl apply -f -
 ```
 
+Pe serverul live, cheia vine din secretul GitHub Actions `GROQ_API_KEY` (Settings → Secrets and variables → Actions): la fiecare deploy, `deploy.sh` creează sau actualizează secretul Kubernetes `groq-api-key` și repornește backend-ul dacă cheia s-a schimbat. Fără el, `Ctrl+I` afișează „Groq is not configured.”.
+
 Codul din contextul trimis ajunge la Groq.
 
 ## Cum ajunge codul live
